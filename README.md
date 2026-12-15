@@ -2,9 +2,21 @@
 
 A Godot 4.7.2 game project.
 
+See the [one-page Western roguelite prototype brief](docs/prototype.md) for the gameplay loop and first playable milestone.
+
 ## Run the game
 
 Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
+
+**Copper Gulch** is the first playable room. Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still. Dodge red circles and marked shots. Survive two waves and collect coins. Remaining coins fly to the cowboy before the next wave or victory screen.
+
+Press Esc before or during the fight to pause and adjust Main, Music, and Effects volume. Dragging the Effects slider plays a preview on release. Levels are saved across launches. Esc resumes, M toggles mute, and R restarts after victory or defeat. Cash is a score for now. The shop and upgrades are planned for later rooms.
+
+The bundled [Rye](https://github.com/google/fonts/tree/main/ofl/rye) and [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) fonts include their licenses in `assets/fonts/`.
+
+The original saloon piano loops use [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) by S. Christian Collins. The opening tune runs at 78 BPM and the combat variation at 132 BPM.
+
+Linux graphical launches share a single-instance lock across restarts. Headless checks can run without opening another window.
 
 ## Development commands
 
