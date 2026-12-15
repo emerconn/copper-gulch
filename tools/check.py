@@ -1,5 +1,6 @@
 """Run the local Godot checks from any working directory."""
 
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -21,6 +22,9 @@ def run(*command):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", nargs="?", default="check", choices=["check", "test", "lint", "format"])
+    mode = parser.parse_args().mode
     os.chdir(ROOT)
     scripts = sorted(
         str(path)
@@ -29,7 +33,7 @@ def main():
         and not any(part.startswith(".") for part in path.parts)
     )
     tests = sorted(Path("tests").rglob("test_*.gd"))
-    if not tests:
+    if mode in ("check", "test") and not tests:
         raise SystemExit("No tests found under tests/")
 
     with tempfile.TemporaryDirectory() as home:
@@ -39,14 +43,20 @@ def main():
             XDG_DATA_HOME=f"{home}/data",
             XDG_CONFIG_HOME=f"{home}/config",
         )
-        run("gdformat", "--check", *scripts)
-        run("gdlint", *scripts)
+        if mode == "format":
+            run("gdformat", *scripts)
+            return
+        if mode in ("check", "lint"):
+            run("gdformat", "--check", *scripts)
+            run("gdlint", *scripts)
+        if mode == "lint":
+            return
         godot = ("godot", "--headless", "--path", ".")
         run(*godot, "--import")
         run(*godot, "--quit-after", "10")
         for test in tests:
             run(*godot, "--script", f"res://{test}")
-    print(f"All checks passed ({len(tests)} test scripts).")
+    print(f"All {mode} steps passed ({len(tests)} test scripts).")
 
 
 if __name__ == "__main__":
