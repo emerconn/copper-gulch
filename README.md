@@ -27,3 +27,7 @@ python tools/check.py
 The runner checks formatting and lint, imports the project, starts the configured scene for ten iterations, then runs each `tests/**/test_*.gd` in its own headless Godot process. It uses a temporary home for settings and saves. Formatting checks leave scripts unchanged. To apply formatting, run `gdformat path/to/script.gd` and review the diff.
 
 For a new test, follow `tests/test_main.gd`. Extend `SceneTree`, report failures with `push_error` and `quit(1)`, and call `quit(0)` on success. Each command has a 90-second timeout. Check visual, audio, and input changes in the running game as well.
+
+## Continuous integration
+
+[Godot CI](https://github.com/emerconn/first-game/actions/workflows/ci.yml) runs the same `python tools/check.py` checks on pushes and pull requests. You can also start a run from the Actions tab. The workflow checks out Git LFS files and uses Godot 4.7.2 and gdtoolkit 4.8.0 on Ubuntu.
