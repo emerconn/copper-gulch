@@ -1,0 +1,7 @@
+# Godot generated files
+.godot/
+/android/build/
+/export_credentials.cfg
+
+# Local exports
+/builds/
