@@ -1,4 +1,4 @@
-.PHONY: help run editor check test lint format export
+.PHONY: help run editor check test lint format export web
 
 help:
 	@printf '%s\n' \
@@ -8,7 +8,8 @@ help:
 	  'make test    Import, smoke-test startup and run scene tests' \
 	  'make lint    Check GDScript formatting and lint' \
 	  'make format  Reformat project GDScript in place' \
-	  'make export  Build the Linux x86_64 debug executable'
+	  'make export  Build the Linux x86_64 debug executable' \
+	  'make web     Export the release game to builds/web/'
 
 run:
 	godot --path . $(GODOT_ARGS)
@@ -21,5 +22,16 @@ check test lint format:
 
 export:
 	mkdir -p builds
+	touch builds/.gdignore
 	godot --headless --path . --export-debug Linux builds/first-game.x86_64
 	test -x builds/first-game.x86_64
+
+web:
+	mkdir -p builds/web
+	touch builds/.gdignore
+	godot --headless --path . --export-release Web builds/web/index.html
+	cp tools/web/loading.css tools/web/star.svg assets/fonts/Rye-Regular.ttf assets/fonts/rye-OFL.txt builds/web/
+	sed -i 's|<title>First Game</title>|<title>Copper Gulch</title>|' builds/web/index.html
+	test -s builds/web/index.html
+	test -s builds/web/index.wasm
+	test -s builds/web/index.pck

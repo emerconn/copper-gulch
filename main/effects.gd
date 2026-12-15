@@ -7,7 +7,7 @@ class Speck:
 	var v: Vector2
 	var life: float
 	var color: Color
-	var number := false
+	var number := 0
 
 
 var specks: Array[Speck] = []
@@ -25,7 +25,7 @@ func dust(point: Vector2, count: int) -> void:
 		specks.append(s)
 
 
-func impact(point: Vector2, fatal: bool) -> void:
+func impact(point: Vector2, fatal: bool, damage: int) -> void:
 	for i in 14 if fatal else 6:
 		var s := Speck.new()
 		s.p = point
@@ -37,7 +37,7 @@ func impact(point: Vector2, fatal: bool) -> void:
 	label.p = point + Vector2(randf_range(-18, 4), -42)
 	label.v = Vector2(20, -220)
 	label.life = 0.49
-	label.number = true
+	label.number = damage
 	specks.append(label)
 
 
@@ -55,9 +55,9 @@ func tick(delta: float) -> void:
 
 func _draw() -> void:
 	for s in specks:
-		if s.number:
-			draw_string_outline(font, s.p, "1", 0, -1, 25, 6, Color("3e1725"))
-			draw_string(font, s.p, "1", 0, -1, 25, Color("fff6c0"))
+		if s.number > 0:
+			draw_string_outline(font, s.p, str(s.number), 0, -1, 25, 6, Color("3e1725"))
+			draw_string(font, s.p, str(s.number), 0, -1, 25, Color("fff6c0"))
 		else:
 			draw_rect(Rect2(s.p, Vector2.ONE * ceilf(32 * s.life)), s.color)
 	for shot in arena.shots:

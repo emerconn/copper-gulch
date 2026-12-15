@@ -9,6 +9,8 @@ const GOLD := Color("ffbf50")
 const BLUE := Color("64ffdf")
 const TRIM := Color("cd7f3d")
 
+const SHOP_BUTTON := Rect2(287, 535, 323, 67)
+const NEXT_BUTTON := Rect2(650, 535, 343, 67)
 const ROWS := ["Main", "Music", "Effects"]
 var sliders: Array[HSlider] = []
 
@@ -114,13 +116,25 @@ func _heart(p: Vector2, filled: bool) -> void:
 func _status() -> void:
 	_plaque(Rect2(20, 18, 218, 83))
 	for i in game.hero.max_hp:
-		_heart(Vector2(53 + 38 * i, 37), i < game.hero.hp)
+		_heart(
+			Vector2(
+				129 + (i - (game.hero.max_hp - 1) * 0.5) * (38 if game.hero.max_hp == 5 else 32), 37
+			),
+			i < game.hero.hp
+		)
 	_text("ROLL", 64, 84, 18)
 	draw_rect(Rect2(95, 70, 122, 15), INK)
-	var ready := 1.0 - game.hero.recovery / Gunhand.RECOVERY
+	var ready := clampf(1.0 - game.hero.recovery / game.hero.roll_cooldown, 0, 1)
 	draw_rect(Rect2(98, 73, roundf(116 * ready), 9), BLUE if ready >= 1 else TRIM)
 
-	_plaque(Rect2(1011, 18, 249, 62))
+	if not game.upgrades.owned.is_empty():
+		_plaque(Rect2(20, 108, 26 + 32 * game.upgrades.owned.size(), 44))
+		for i in game.upgrades.owned.size():
+			Badges.paint(self, game.upgrades.owned[i], Vector2(49 + 32 * i, 130), 2)
+	_plaque(Rect2(883, 18, 377, 62))
+	_text("ROOM", 932, 56, 22)
+	_text("%d/3" % (game.room + 1), 989, 57, 23, GOLD, ThemeDB.fallback_font)
+	draw_rect(Rect2(1015, 33, 2, 32), TRIM)
 	_text("WAVE", 1064, 56, 22)
 	_text("%d/2" % (game.wave + 1), 1124, 57, 23, GOLD, ThemeDB.fallback_font)
 	draw_rect(Rect2(1156, 33, 2, 32), TRIM)
@@ -167,6 +181,9 @@ func _pause_menu() -> void:
 
 
 func _draw() -> void:
+	if game.at_stop() and not game.paused:
+		_stop_menu()
+		return
 	_status()
 	if game.hit_flash > 0:
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.95, 0.08, 0.03, game.hit_flash))
@@ -175,7 +192,7 @@ func _draw() -> void:
 		if game.paused:
 			_pause_menu()
 			return
-		var headline := "GULCH CLEARED" if game.phase == Gulch.Phase.WON else "DUSTED"
+		var headline := "TRAIL CLEARED" if game.phase == Gulch.Phase.WON else "DUSTED"
 		_title(headline, 311, 68)
 		_text(
 			"%d OUTLAWS    /    $%d    /    %ds" % [game.defeated, game.cash, game.elapsed],
@@ -210,3 +227,91 @@ func _crosshair(p: Vector2) -> void:
 			draw_line(p + v * 7, p + v * 19, color, width)
 	draw_circle(p, 3, INK)
 	draw_circle(p, 1.5, Color.WHITE)
+
+
+func _card_rect(slot: int) -> Rect2:
+	return Rect2(132 + 348 * slot, 194, 320, 302)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not game.at_stop() or game.paused or not event.is_action_pressed("fire"):
+		return
+	get_viewport().set_input_as_handled()
+	var cursor := get_viewport().get_mouse_position()
+	if event is InputEventMouseButton:
+		cursor = event.position
+	for i in 3:
+		if _card_rect(i).has_point(cursor):
+			game.select_card(i)
+			return
+	if SHOP_BUTTON.has_point(cursor):
+		game.visit_shop()
+	elif NEXT_BUTTON.has_point(cursor):
+		game.ride_on()
+
+
+func _stop_menu() -> void:
+	var deck := game.upgrades
+	var shop := game.phase == Gulch.Phase.SHOP
+	draw_rect(Rect2(0, 0, 1280, 720), Color("170e20c9"))
+	_status()
+	_title("GENERAL STORE" if shop else "ROOM CLEARED", 110, 51)
+	var prompt := "Pick one free upgrade for this run"
+	if shop:
+		prompt = "Spend your cash or save it for the trail"
+	elif deck.selected >= 0:
+		prompt = Upgrades.TITLES[deck.selected] + " equipped"
+	_text(prompt, 640, 160, 25, BLUE if deck.selected >= 0 else CREAM)
+	for i in 3:
+		_card(i, shop)
+	if deck.selected < 0:
+		_text("Click a card or press 1, 2 or 3", 640, 570, 23, CREAM, ThemeDB.fallback_font)
+		return
+	if not shop:
+		_button(SHOP_BUTTON, "B    Visit shop")
+	else:
+		_text("No purchase required", 450, 577, 22)
+	_button(NEXT_BUTTON, "Enter    Ride on")
+	_text("Next stop   " + Gulch.ROOMS[game.room + 1], 640, 660, 23, CREAM)
+
+
+func _button(box: Rect2, caption: String) -> void:
+	var hover := box.has_point(get_viewport().get_mouse_position())
+	_plaque(box)
+	if hover:
+		draw_rect(box.grow(-2), BLUE, false, 3)
+	_text(caption, box.get_center().x, box.get_center().y + 9, 27, BLUE if hover else GOLD)
+
+
+func _card(slot: int, shop: bool) -> void:
+	var deck := game.upgrades
+	var item := deck.stock[slot] if shop else deck.choices[slot]
+	var box := _card_rect(slot)
+	var x := box.get_center().x
+	var status := ""
+	if shop:
+		status = deck.unavailable(item, game.hero, game.cash)
+	elif deck.selected >= 0:
+		status = "Equipped" if deck.selected == item else "Passed"
+	var hover := status.is_empty() and box.has_point(get_viewport().get_mouse_position())
+	var highlight := hover or status in ["Equipped", "Sold"]
+	if hover:
+		box.position.y -= 6
+	var y := box.position.y
+	_plaque(box)
+	if highlight:
+		draw_rect(box.grow(-2), BLUE, false, 3)
+	draw_circle(Vector2(x, y + 74), 54, INK)
+	draw_arc(Vector2(x, y + 74), 53, 0, TAU, 48, TRIM, 2)
+	Badges.paint(self, item, Vector2(x, y + 74), 6)
+	_text(Upgrades.TITLES[item], x, y + 167, 28, CREAM, DISPLAY)
+	_text(Upgrades.DETAILS[item], x, y + 204, 20, CREAM, ThemeDB.fallback_font)
+	draw_rect(Rect2(x - 125, y + 222, 250, 2), TRIM)
+	var label := "Free" if not shop else "Buy   $%d" % Upgrades.PRICES[item]
+	if status.is_empty():
+		label = "%d     %s" % [slot + 1, label]
+	else:
+		label = status
+	_text(label, x, y + 267, 22, BLUE if highlight else GOLD, ThemeDB.fallback_font)
+	if status == "Passed":
+		draw_rect(box.grow(-5), Color("20152586"))

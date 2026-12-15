@@ -131,11 +131,57 @@ func test_loss() -> void:
 	check(arena.hero.hp == 0 and arena.phase == Gulch.Phase.LOST, "Idle player should lose")
 
 
+func key_press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	root.push_input(event)
+
+
+func click(point: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = point
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	root.push_input(event, true)
+
+
+func test_stop() -> int:
+	var deck := arena.upgrades
+	var balance := arena.cash
+	var perks := deck.owned.size()
+	check(deck.choices.size() == 3, "Expected three offers")
+	check(arena.sound.music.stream == GulchSound.PORCH, "Expected saloon music")
+	key_press(KEY_ENTER)
+	check(arena.phase == Gulch.Phase.PICK, "Choose an upgrade before leaving")
+	if arena.room == 0:
+		click(Vector2(285, 300))
+	else:
+		key_press(KEY_1)
+	key_press(KEY_2)
+	check(deck.selected == deck.choices[0] and perks + 1 == deck.owned.size(), "One free pick only")
+	check(arena.cash == balance, "The free choice charged cash")
+	if arena.room == 1:
+		key_press(KEY_ENTER)
+		check(arena.room == 2 and arena.cash == balance, "Skipping must keep the balance")
+		return 0
+	click(Vector2(440, 560))
+	check(arena.phase == Gulch.Phase.SHOP, "Shop did not open")
+	var cost: int = Upgrades.PRICES[deck.stock[0]]
+	key_press(KEY_1)
+	click(Vector2(285, 300))
+	check(arena.cash == balance - cost and deck.owned.size() == perks + 2, "Charge once per item")
+	click(Vector2(830, 550))
+	check(arena.room == 1 and arena.wave == 0, "Expected a new room after shopping")
+	return cost
+
+
 func test_victory() -> void:
 	# Play both waves with the same movement, targeting and fire limits as a player.
+	var spent := 0
 	var rested := false
 	var swept := [false, false]
-	for frame in 60 * 90:
+	for frame in 60 * 180:
 		var angle := frame * STEP * 1.35
 		var destination := Gulch.START + Vector2(cos(angle) * 220, sin(angle) * 155)
 		var move := arena.hero.position.direction_to(destination)
@@ -150,20 +196,30 @@ func test_victory() -> void:
 		if arena.phase == Gulch.Phase.SWEEP and not arena.coins.is_empty():
 			swept[arena.wave] = true
 			check(
-				arena.cash + arena.coins.size() == arena.defeated,
+				arena.cash + spent + arena.coins.size() == arena.defeated,
 				"Incorrect coin count during sweep"
 			)
 		if arena.phase == Gulch.Phase.BREAK:
 			rested = true
-			check(arena.cash == 10 and arena.coins.is_empty(), "All first wave coins must be paid")
+			check(
+				arena.cash + spent == arena.defeated and arena.coins.is_empty(),
+				"All first wave coins must be paid"
+			)
 			check(arena.shots.is_empty(), "Wave break should be safe")
+		if arena.at_stop():
+			spent += test_stop()
+			if failed:
+				return
 		if arena.phase in [Gulch.Phase.WON, Gulch.Phase.LOST]:
 			break
 	check(swept[0] and swept[1], "Leftover coins should fly to the player in both waves")
 	check(arena.sound.music.stream == GulchSound.PORCH, "Expected music to relax after the run")
 	check(rested and arena.wave == 1, "Expected a break and a second wave")
 	check(arena.phase == Gulch.Phase.WON, "Expected to win after clearing both waves")
-	check(arena.defeated == 25 and arena.cash == 25, "Each defeat should award one coin")
+	check(
+		arena.room == 2 and arena.defeated == 81 and arena.cash + spent == 81,
+		"Each defeat should award one coin"
+	)
 	print(
 		"Run duration: %.1fs, HP: %d, defeated: %d" % [arena.elapsed, arena.hero.hp, arena.defeated]
 	)

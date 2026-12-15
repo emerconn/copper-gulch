@@ -19,6 +19,11 @@ const CLOTH := [
 	[Color("ff9bcd"), Color("bb4485"), Color("652356")]
 ]
 
+var roll_cooldown := RECOVERY
+var damage := 1
+var speed_scale := 1.0
+var fire_scale := 1.0
+var hit_protection := 1.05
 var role: Role
 var hp: int
 var max_hp: int
@@ -73,7 +78,7 @@ func move_actor(velocity: Vector2, delta: float, bounds: Rect2) -> void:
 func begin_roll(direction: Vector2) -> void:
 	roll_dir = aim if direction.is_zero_approx() else direction.normalized()
 	roll_left = ROLL_TIME
-	recovery = RECOVERY
+	recovery = roll_cooldown
 
 
 func charge_time() -> float:

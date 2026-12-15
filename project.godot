@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="First Game"
+config/name.web="Copper Gulch"
 run/main_scene="res://main/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
@@ -56,6 +57,26 @@ toggle_audio={
 fire={
 "deadzone": 0.5,
 "events": [Object(InputEventMouseButton,"button_index":1)]
+}
+card_1={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":49)]
+}
+card_2={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":50)]
+}
+card_3={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":51)]
+}
+shop={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":66)]
+}
+ride_on={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194309)]
 }
 
 [rendering]

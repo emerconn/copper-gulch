@@ -32,3 +32,47 @@ jobs:
 
       - name: Check formatting, lint, startup and tests
         run: python tools/check.py
+
+      - name: Cache the single-threaded Web release template
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: template
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/godot/export_templates/4.7.2.stable/web_nothreads_release.zip
+          key: godot-web-nothreads-4.7.2-stable
+
+      - name: Install the Godot Web template
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.template.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --output templates.tpz \
+            https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz' | sha256sum --check
+          unzip -j templates.tpz templates/web_nothreads_release.zip \
+            -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+
+      - name: Export browser game
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: make web
+
+      - name: Upload game to Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: builds/web
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy browser game
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,34 @@
+@font-face {
+  font-family: Rye;
+  src: url("./Rye-Regular.ttf");
+}
+
+body, #status {
+  background: #261725;
+}
+
+#status-splash {
+  display: none;
+}
+
+#status::before {
+  content: "COPPER GULCH";
+  color: #fff1c0;
+  font: clamp(24px, 6vw, 76px) Rye, serif;
+  text-align: center;
+  text-shadow: 0 4px #8c3726;
+}
+
+#status-progress {
+  position: static;
+  margin: 2rem auto;
+  width: min(60vw, 380px);
+  accent-color: #ffbf50;
+}
+
+#status::after {
+  content: "Keyboard and mouse required";
+  text-align: center;
+  color: #ffcf83;
+  font: 16px system-ui, sans-serif;
+}

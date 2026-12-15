@@ -3,9 +3,14 @@ extends Node2D
 
 signal pause_changed(value: bool)
 
-enum Phase { READY, FIGHT, SWEEP, BREAK, WON, LOST }
+enum Phase { READY, FIGHT, SWEEP, BREAK, PICK, SHOP, WON, LOST }
 
-const BACKDROP := preload("res://assets/gulch.png")
+const BACKDROPS := [
+	preload("res://assets/gulch.png"),
+	preload("res://assets/mine.png"),
+	preload("res://assets/depot.png")
+]
+const ROOMS := ["Copper Gulch", "Cinder Mine", "Sundown Depot"]
 const BOUNDS := Rect2(136, 190, 1008, 436)
 const START := Vector2(640, 410)
 const WALK := 260.0
@@ -39,6 +44,8 @@ class Shot:
 
 var phase := Phase.READY
 var paused := false
+var room := 0
+var upgrades := Upgrades.new()
 var wave := 0
 var group := 0
 var group_timer := 0.0
@@ -55,6 +62,7 @@ var shake := 0.0
 var hit_flash := 0.0
 var fire_buffer := 0.0
 var roll_queued := false
+var wait_for_release := false
 
 @onready var actors: Node2D = $Actors
 @onready var fx: DustEffects = $Effects
@@ -89,7 +97,7 @@ func _pause(value: bool) -> void:
 	pause_changed.emit(value)
 	fire_buffer = 0
 	roll_queued = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused or at_stop() else Input.MOUSE_MODE_HIDDEN
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -103,6 +111,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause(not paused)
 	if paused:
 		return
+	if at_stop():
+		for i in 3:
+			if event.is_action_pressed("card_%d" % (i + 1)):
+				select_card(i)
+		if event.is_action_pressed("shop"):
+			visit_shop()
+		if event.is_action_pressed("ride_on"):
+			ride_on()
+		return
 	if event.is_action_pressed("roll"):
 		roll_queued = true
 	if event.is_action_pressed("fire"):
@@ -111,7 +128,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	var movement := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var shooting := Input.is_action_pressed("fire") or fire_buffer > 0
+	if not Input.is_action_pressed("fire"):
+		wait_for_release = false
+	var shooting := (Input.is_action_pressed("fire") or fire_buffer > 0) and not wait_for_release
 	advance(delta, movement, get_viewport().get_mouse_position(), shooting, roll_queued)
 	roll_queued = false
 	fire_buffer = maxf(fire_buffer - delta, 0)
@@ -125,7 +144,7 @@ func advance(delta: float, movement: Vector2, cursor: Vector2, firing: bool, rol
 	shake = move_toward(shake, 0, 42 * delta)
 	position = Vector2.from_angle(randf() * TAU) * shake
 	hit_flash = move_toward(hit_flash, 0, delta * 2.5)
-	if phase in [Phase.WON, Phase.LOST]:
+	if at_stop() or phase in [Phase.WON, Phase.LOST]:
 		return
 	if cursor.distance_squared_to(hero.position) > 1:
 		hero.aim = hero.position.direction_to(cursor)
@@ -142,7 +161,7 @@ func advance(delta: float, movement: Vector2, cursor: Vector2, firing: bool, rol
 	if phase == Phase.SWEEP:
 		if coins.is_empty():
 			if wave == WAVES.size() - 1:
-				_finish(true)
+				_clear_room()
 			else:
 				phase = Phase.BREAK
 				break_timer = 2.4
@@ -173,6 +192,60 @@ func advance(delta: float, movement: Vector2, cursor: Vector2, firing: bool, rol
 		phase = Phase.SWEEP
 
 
+func at_stop() -> bool:
+	return phase in [Phase.PICK, Phase.SHOP]
+
+
+func _clear_room() -> void:
+	if room == ROOMS.size() - 1:
+		_finish(true)
+		return
+	phase = Phase.PICK
+	upgrades.deal()
+	fire_buffer = 0
+	sound.play("clear")
+	sound.set_combat(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func select_card(slot: int) -> void:
+	if paused:
+		return
+	if phase == Phase.PICK and upgrades.choose(slot, hero):
+		sound.play("coin")
+	elif phase == Phase.SHOP:
+		var cost := upgrades.purchase(slot, hero, cash)
+		if cost > 0:
+			cash -= cost
+			sound.play("coin")
+
+
+func visit_shop() -> void:
+	if not paused and phase == Phase.PICK and upgrades.selected >= 0:
+		phase = Phase.SHOP
+
+
+func ride_on() -> void:
+	if paused or not at_stop() or upgrades.selected < 0:
+		return
+	wait_for_release = Input.is_action_pressed("fire")
+	room += 1
+	wave = 0
+	group = 0
+	gate = room * 2
+	hero.position = START
+	hero.roll_left = 0
+	hero.recovery = 0
+	hero.immunity = 0
+	hero.cooldown = 0
+	hero.walking = false
+	hero.flash = 0
+	phase = Phase.FIGHT
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	sound.set_combat(true)
+	_spawn_group()
+
+
 func _move_player(delta: float, movement: Vector2, firing: bool, roll: bool) -> void:
 	hero.tick(delta)
 	if roll and hero.recovery <= 0:
@@ -182,11 +255,11 @@ func _move_player(delta: float, movement: Vector2, firing: bool, roll: bool) -> 
 		hero.move_actor(hero.roll_dir * 590, delta, BOUNDS)
 		fx.dust(hero.position, 2)
 		return
-	hero.move_actor(movement * WALK, delta, BOUNDS)
+	hero.move_actor(movement * WALK * hero.speed_scale, delta, BOUNDS)
 	if hero.walking and randf() < 0.22:
 		fx.dust(hero.position, 1)
 	if phase == Phase.FIGHT and firing and hero.cooldown <= 0:
-		hero.cooldown = FIRE_DELAY
+		hero.cooldown = FIRE_DELAY * hero.fire_scale
 		hero.recoil = 0.1
 		fire_buffer = 0
 		shots.append(Shot.new(hero.shot_origin(), hero.aim, false))
@@ -206,7 +279,8 @@ func _create(kind: Gunhand.Role, point: Vector2) -> Gunhand:
 func _spawn_group() -> void:
 	var counts: Array = WAVES[wave][group]
 	var opening := [Vector2(287, 347), Vector2(947, 513), Vector2(1000, 312)]
-	for i in counts[0] + counts[1]:
+	var extra := 1 if group < room else 0
+	for i in counts[0] + counts[1] + extra:
 		var point: Vector2
 		if phase == Phase.READY:
 			point = opening[i]
@@ -215,7 +289,7 @@ func _spawn_group() -> void:
 			fx.dust(point, 12)
 		_create(Gunhand.Role.BRAWLER if i < counts[0] else Gunhand.Role.BANDIT, point)
 	group += 1
-	group_timer = 4.8
+	group_timer = 4.8 - room * 0.4
 
 
 func _next_gate() -> Vector2:
@@ -250,7 +324,7 @@ func _update_foe(foe: Gunhand, delta: float) -> void:
 	if foe.cooldown <= 0 and distance < (535 if ranged else 48):
 		foe.windup = foe.charge_time()
 		return
-	var velocity := foe.aim * (95.0 + wave * 25)
+	var velocity := foe.aim * (95.0 + wave * 25 + room * 10)
 	if ranged:
 		velocity = foe.aim * clampf(distance - 310, -65, 85)
 	elif distance < 34:
@@ -292,10 +366,10 @@ func _move_shots(delta: float) -> void:
 
 
 func _hit(foe: Gunhand, direction: Vector2) -> void:
-	foe.hp -= 1
+	foe.hp -= hero.damage
 	foe.flash = 0.08
 	foe.knock = direction * 190
-	fx.impact(foe.position, foe.hp <= 0)
+	fx.impact(foe.position, foe.hp <= 0, hero.damage)
 	sound.play("hit")
 	if foe.hp <= 0:
 		defeated += 1
@@ -308,7 +382,7 @@ func _hurt_player() -> void:
 	if hero.immunity > 0 or hero.roll_left > 0 or hero.hp <= 0:
 		return
 	hero.hp -= 1
-	hero.immunity = 1.05
+	hero.immunity = hero.hit_protection
 	hero.flash = 0.13
 	hit_flash = 0.42
 	shake = 8.0
@@ -335,7 +409,7 @@ func _finish(won: bool) -> void:
 
 
 func _draw() -> void:
-	draw_texture_rect(BACKDROP, Rect2(-9, -6, 1298, 732), false)
+	draw_texture_rect(BACKDROPS[room], Rect2(-9, -6, 1298, 732), false)
 	for point in coins:
 		draw_circle(point + Vector2(0, 5), 11, Color("6422349f"))
 		draw_circle(point, 11, Color("622434"))

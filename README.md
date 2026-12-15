@@ -1,6 +1,6 @@
-# First Game
+# Copper Gulch
 
-A Godot 4.7.2 game project.
+[Play in your browser](https://emerconn.com/first-game/) with a keyboard and mouse. Built with Godot 4.7.2.
 
 See the [one-page Western roguelite prototype brief](docs/prototype.md) for the gameplay loop and first playable milestone.
 
@@ -8,9 +8,11 @@ See the [one-page Western roguelite prototype brief](docs/prototype.md) for the 
 
 Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
 
-**Copper Gulch** is the first playable room. Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still. Dodge red circles and marked shots. Survive two waves and collect coins. Remaining coins fly to the cowboy before the next wave or victory screen.
+**Copper Gulch** opens a three-room run through Cinder Mine and Sundown Depot. Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still. Dodge red circles and marked shots. Survive two waves per room. Remaining coins fly to the cowboy at every wave clear.
 
-Press Esc before or during the fight to pause and adjust Main, Music, and Effects volume. Dragging the Effects slider plays a preview on release. Levels are saved across launches. Esc resumes, M toggles mute, and R restarts after victory or defeat. Cash is a score for now. The shop and upgrades are planned for later rooms.
+At the first two stops, click one of three free upgrade cards or press **1**, **2**, or **3**. Press **B** to visit the general store or **Enter** to ride straight on. The store offers two additional perks and a healing tonic. Click or press the card number to buy, then press **Enter** to leave. There is no timer. Cash, health, and upgrades carry between rooms and reset on a new run.
+
+Press Esc before or during the fight to pause and adjust Main, Music, and Effects volume. Dragging the Effects slider plays a preview on release. Levels are saved across launches. Esc resumes, M toggles mute, and R restarts after victory or defeat.
 
 The bundled [Rye](https://github.com/google/fonts/tree/main/ofl/rye) and [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) fonts include their licenses in `assets/fonts/`.
 
@@ -31,6 +33,9 @@ Run `make` in the repository root to list these shortcuts. They use GNU Make and
 | `make lint` | Check GDScript formatting and lint without editing files. |
 | `make format` | Rewrite project GDScript in place. Review the diff before staging. |
 | `make export` | Build or replace `builds/first-game.x86_64` using the Linux debug preset and matching Godot export templates. |
+| `make web` | Export the single-threaded Web release to `builds/web/`. |
+
+To preview the Web build, install the matching Godot export templates, run `make web`, then `python3 -m http.server 8000 --bind 127.0.0.1 --directory builds/web`. Open [localhost:8000](http://localhost:8000/).
 
 ## Project layout
 
@@ -67,3 +72,5 @@ ln -s "$PWD/tools/pre-commit" "$(git rev-parse --git-path hooks)/pre-commit"
 ```
 
 The link leaves Git LFS hooks in place. Each commit checks staged changes for whitespace errors and conflict markers, then runs gdformat and gdlint on staged project scripts. Partial commits use the staged version. The hook never reformats or stages files. If a check fails, fix the reported issue, stage the intended edits again and retry. Run `python tools/check.py` for the full suite.
+
+After checks pass on `main`, GitHub Actions builds the Web release and deploys only `builds/web/` to GitHub Pages. Pull requests run checks without deploying.
