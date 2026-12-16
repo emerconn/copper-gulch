@@ -30,7 +30,7 @@ web:
 	mkdir -p builds/web
 	touch builds/.gdignore
 	godot --headless --path . --export-release Web builds/web/index.html
-	cp tools/web/loading.css tools/web/star.svg tools/web/apple-touch-icon.png tools/web/game.webmanifest \
+	cp tools/web/fullscreen.js tools/web/loading.css tools/web/star.svg tools/web/apple-touch-icon.png tools/web/game.webmanifest \
 		assets/fonts/Rye-Regular.ttf assets/fonts/rye-OFL.txt builds/web/
 	sed -i -e "s|loading\.css|loading.css?v=$$(cksum < tools/web/loading.css | cut -d' ' -f1)|" \
 		-e '/<meta name="viewport"/r tools/web/mobile.html' \

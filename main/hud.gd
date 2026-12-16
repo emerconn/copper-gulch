@@ -262,7 +262,7 @@ func _pause_menu() -> void:
 		_button(touch.mute_box, "Unmute" if GulchSound.muted else "Mute")
 		_button(touch.resume_box, "Resume")
 		if touch.can_fullscreen:
-			var full := get_window().mode == Window.MODE_FULLSCREEN
+			var full := touch.is_fullscreen(get_window())
 			_button(TouchControls.FULLSCREEN, "Exit fullscreen" if full else "Fullscreen")
 		return
 	_text("M   Unmute" if GulchSound.muted else "M   Mute", 640, 473, 21, CREAM)
@@ -273,6 +273,23 @@ func _pause_menu() -> void:
 
 
 func _draw() -> void:
+	_draw_game()
+	if (
+		touch.enabled
+		and not touch.portrait
+		and touch.can_fullscreen
+		and touch.is_fullscreen(get_window())
+	):
+		_plaque(touch.exit_box)
+		var center := touch.exit_box.get_center()
+		for x in [-1, 1]:
+			for y in [-1, 1]:
+				var corner := center + Vector2(x, y) * 8
+				draw_line(corner, corner + Vector2(x * 14, 0), GOLD, 5)
+				draw_line(corner, corner + Vector2(0, y * 14), GOLD, 5)
+
+
+func _draw_game() -> void:
 	if touch.portrait:
 		_rotate_prompt()
 		return
@@ -310,12 +327,8 @@ func _draw() -> void:
 		_star(Vector2(790, 287), 11)
 		if touch.enabled:
 			_text("Move or fire to start", 640, 295, 24, GOLD)
-			if touch.can_fullscreen and get_window().mode != Window.MODE_FULLSCREEN:
+			if touch.can_fullscreen and not touch.is_fullscreen(get_window()):
 				_button(TouchControls.FULLSCREEN, "Fullscreen")
-			elif touch.show_home_screen_tip:
-				_plaque(Rect2(406, 475, 468, 96))
-				_text("Play without Safari bars", 640, 514, 26, GOLD)
-				_text("Share > Add to Home Screen", 640, 550, 27)
 			draw_set_transform(touch.bottom_offset)
 			_plaque(Rect2(286, 625, 596, 65))
 			_text("Drag to move   •   Hold FIRE to shoot", 584, 667, 27)
@@ -355,10 +368,6 @@ func _rotate_prompt() -> void:
 	_star(Vector2(639, 343), 50)
 	_text("Turn your device sideways", 640, 550, 62, CREAM)
 	_text("to play in landscape", 640, 629, 53, GOLD)
-	if touch.show_home_screen_tip and touch.area.end.y > 1020:
-		_text("To play without Safari bars", 640, 810, 48, GOLD)
-		_text("Share > Add to Home Screen", 640, 877, 51)
-		_text("Then open the new icon.", 640, 944, 46)
 
 
 func _disc(p: Vector2, radius: float, trim: Color, pressed := false) -> void:
@@ -429,13 +438,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _touch_pressed(event: InputEventScreenTouch) -> void:
 	var point := event.position
-	var ready := game.phase == Gulch.Phase.READY and get_window().mode != Window.MODE_FULLSCREEN
+	var full := touch.is_fullscreen(get_window())
+	var ready := game.phase == Gulch.Phase.READY and not full
+	if touch.can_fullscreen and full and touch.exit_box.has_point(point):
+		touch.fullscreen_id = event.index
+		touch.fullscreen_press = touch.exit_box
+		return
 	if (
 		touch.can_fullscreen
 		and (ready or game.paused)
 		and TouchControls.FULLSCREEN.has_point(point)
 	):
 		touch.fullscreen_id = event.index
+		touch.fullscreen_press = TouchControls.FULLSCREEN
 	elif game.paused:
 		if touch.resume_box.has_point(point):
 			game.press_action(&"toggle_pause")

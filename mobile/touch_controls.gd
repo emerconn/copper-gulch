@@ -14,7 +14,9 @@ const RESTART := Rect2(477, 410, 326, 90)
 var enabled := false
 var portrait := false
 var can_fullscreen := false
-var show_home_screen_tip := false
+var safari_fullscreen: JavaScriptObject
+var exit_box: Rect2
+var fullscreen_press: Rect2
 var area := Rect2(Vector2.ZERO, STAGE)
 var hud_top := 0.0
 var stick: Vector2
@@ -52,7 +54,9 @@ func configure(window: Window, active: bool) -> void:
 		can_fullscreen = (
 			not standalone and (document.fullscreenEnabled or document.webkitFullscreenEnabled)
 		)
-		show_home_screen_tip = OS.has_feature("web_ios") and not standalone and not can_fullscreen
+		if OS.has_feature("web_ios") and not standalone and not can_fullscreen:
+			safari_fullscreen = browser.gulchFullscreen
+			can_fullscreen = safari_fullscreen != null
 	mute_box = Rect2(213 if can_fullscreen else 371, 525, 250, 88)
 	resume_box = Rect2(817 if can_fullscreen else 659, 525, 250, 88)
 	window.content_scale_aspect = (
@@ -85,6 +89,9 @@ func _web_insets() -> Vector4:
 
 func _layout(insets: Vector4) -> void:
 	hud_top = area.position.y + maxf(0, insets.y - 12)
+	var right_edge := area.end.x - insets.z - 14
+	# Use the space beside the score on wide phones, or tuck below it.
+	exit_box = Rect2(right_edge - 80, hud_top + (15 if right_edge >= 1350 else 115), 80, 80)
 	pause_box = Rect2(780, hud_top + 15, 84, 84)
 	# Preserve the usual spacing where the existing gap already clears the cutout.
 	stick = Vector2(area.position.x + maxf(155, insets.x + STICK_RADIUS + 8), area.end.y - 165)
@@ -127,6 +134,12 @@ func drag(id: int, point: Vector2) -> void:
 		movement = offset.normalized() * clampf(strength, 0, 1)
 
 
+func is_fullscreen(window: Window) -> bool:
+	if safari_fullscreen != null:
+		return safari_fullscreen.active
+	return window.mode == Window.MODE_FULLSCREEN
+
+
 func release(event: InputEventScreenTouch, window: Window) -> void:
 	if event.index == stick_id:
 		stick_id = -1
@@ -136,6 +149,12 @@ func release(event: InputEventScreenTouch, window: Window) -> void:
 	if event.index == fullscreen_id:
 		fullscreen_id = -1
 		# Browsers grant user activation on touch end.
-		if not event.canceled and FULLSCREEN.has_point(event.position):
-			var full := window.mode == Window.MODE_FULLSCREEN
+		if event.canceled or not fullscreen_press.has_point(event.position):
+			return
+		var full := is_fullscreen(window)
+		if safari_fullscreen == null:
 			window.mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
+		elif full:
+			safari_fullscreen.exit()
+		else:
+			safari_fullscreen.enter()

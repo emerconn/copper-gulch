@@ -59,6 +59,7 @@ func run_test() -> void:
 	click(true)
 	game._physics_process(STEP)
 	check(pad.enabled and game.phase == Gulch.Phase.READY, "A stray touch fired or started play")
+	test_fullscreen_input()
 	test_stick_and_fire()
 	test_pause()
 	await test_shop()
@@ -77,6 +78,8 @@ func test_safe_area() -> void:
 	controls.area = Rect2(-139, 0, 1558, 720)
 	controls._layout(Vector4(109, 0, 109, 39))
 	var safe := controls.area.grow_individual(-109, 0, -109, -39)
+	check(safe.encloses(controls.exit_box), "Exit fullscreen behind cutout")
+	check(controls.exit_box.position.y >= 115, "Exit fullscreen overlaps the score")
 	check(controls.stick.x - TouchControls.STICK_RADIUS >= safe.position.x, "Stick behind cutout")
 	check(controls.roll.x + TouchControls.ROLL_RADIUS <= safe.end.x, "Roll behind cutout")
 	check(controls.fire.x + TouchControls.FIRE_RADIUS <= safe.end.x, "Fire behind cutout")
@@ -84,6 +87,25 @@ func test_safe_area() -> void:
 	check(controls.press(1, controls.fire) == &"fire", "Fire hit area did not move with the button")
 	controls._layout(Vector4.ZERO)
 	check(controls.fire == controls.area.end - Vector2(145, 163), "Insets persisted after resize")
+
+	check(controls.exit_box.position.x > 1260, "Exit should use the space beside the score")
+
+
+func test_fullscreen_input() -> void:
+	var button := TouchControls.FULLSCREEN.get_center()
+	finger(3, button, true)
+	check(pad.fullscreen_id == -1, "Invisible fullscreen button accepted a touch")
+	finger(3, button, false)
+	pad.can_fullscreen = true
+	finger(3, button, true)
+	check(pad.fullscreen_id == 3, "Fullscreen did not capture the touch")
+	finger(3, button, false, true)
+	check(pad.fullscreen_id == -1, "Canceled fullscreen touch stayed active")
+	finger(3, button, true)
+	finger(3, pad.exit_box.get_center(), false)
+	check(pad.fullscreen_id == -1, "Sliding off fullscreen did not release the touch")
+	check(game.phase == Gulch.Phase.READY, "Fullscreen touch started the run")
+	pad.can_fullscreen = false
 
 
 func test_stick_and_fire() -> void:
