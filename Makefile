@@ -23,8 +23,8 @@ check test lint format:
 export:
 	mkdir -p builds
 	touch builds/.gdignore
-	godot --headless --path . --export-debug Linux builds/first-game.x86_64
-	test -x builds/first-game.x86_64
+	godot --headless --path . --export-debug Linux builds/copper-gulch.x86_64
+	test -x builds/copper-gulch.x86_64
 
 web:
 	mkdir -p builds/web
@@ -32,8 +32,7 @@ web:
 	godot --headless --path . --export-release Web builds/web/index.html
 	cp tools/web/loading.css tools/web/star.svg tools/web/apple-touch-icon.png tools/web/game.webmanifest \
 		assets/fonts/Rye-Regular.ttf assets/fonts/rye-OFL.txt builds/web/
-	sed -i -e 's|<title>First Game</title>|<title>Copper Gulch</title>|' \
-		-e "s|loading\.css|loading.css?v=$$(cksum < tools/web/loading.css | cut -d' ' -f1)|" \
+	sed -i -e "s|loading\.css|loading.css?v=$$(cksum < tools/web/loading.css | cut -d' ' -f1)|" \
 		-e '/<meta name="viewport"/r tools/web/mobile.html' \
 		-e '/<meta name="viewport"/d' builds/web/index.html
 	grep -q 'viewport-fit=cover' builds/web/index.html

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Copper Gulch Godot"
+  short_description: "Build and test Godot scenes and GDScript for Copper Gulch"
+  default_prompt: "Use $copper-gulch-godot to implement and verify a gameplay change in Copper Gulch."

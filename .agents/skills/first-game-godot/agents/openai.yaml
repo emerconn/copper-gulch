@@ -1,4 +1,0 @@
-interface:
-  display_name: "First Game Godot"
-  short_description: "Build and test Godot scenes and GDScript for First Game"
-  default_prompt: "Use $first-game-godot to implement and verify a gameplay change in First Game."

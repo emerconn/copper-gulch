@@ -1,9 +1,9 @@
 ---
-name: first-game-godot
-description: Implement, debug, test, or export Godot scenes, GDScript, gameplay, and assets in emerconn/first-game. Skip unrelated Git, desktop setup, and general game design discussions.
+name: copper-gulch-godot
+description: Implement, debug, test, or export Godot scenes, GDScript, gameplay, and assets in emerconn/copper-gulch. Skip unrelated Git, desktop setup, and general game design discussions.
 ---
 
-# First Game development
+# Copper Gulch development
 
 Check README.md, project.godot, and `godot --version` for the engine target (currently 4.7.2). Inspect the working tree and relevant scenes before editing. If project.godot is absent, create it only when the task includes project setup or requires a playable project. Preserve existing settings and user edits.
 

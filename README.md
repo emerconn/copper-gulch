@@ -1,6 +1,6 @@
 # Copper Gulch
 
-[Play in your browser](https://emerconn.com/first-game/) with touch controls or a keyboard and mouse. Built with Godot 4.7.2.
+[Play in your browser](https://emerconn.com/copper-gulch/) with touch controls or a keyboard and mouse. Built with Godot 4.7.2.
 
 See the [one-page Western roguelite prototype brief](docs/prototype.md) for the gameplay loop and first playable milestone.
 
@@ -52,7 +52,7 @@ Run `make` in the repository root to list these shortcuts. They use GNU Make and
 | `make test` | Import, smoke-test startup and run headless tests. |
 | `make lint` | Check GDScript formatting and lint without editing files. |
 | `make format` | Rewrite project GDScript in place. Review the diff before staging. |
-| `make export` | Build or replace `builds/first-game.x86_64` using the Linux debug preset and matching Godot export templates. |
+| `make export` | Build or replace `builds/copper-gulch.x86_64` using the Linux debug preset and matching Godot export templates. |
 | `make web` | Export the single-threaded Web release to `builds/web/`. |
 
 To preview the Web build, install the matching Godot export templates, run `make web`, then `python3 -m http.server 8000 --bind 127.0.0.1 --directory builds/web`. Open [localhost:8000](http://localhost:8000/).
@@ -81,7 +81,7 @@ For a new test, follow `tests/test_main.gd`. Extend `SceneTree`, report failures
 
 ## Continuous integration
 
-[Godot CI](https://github.com/emerconn/first-game/actions/workflows/ci.yml) runs the same `python tools/check.py` checks on pushes and pull requests. You can also start a run from the Actions tab. The workflow checks out Git LFS files and uses Godot 4.7.2 and gdtoolkit 4.8.0 on Ubuntu.
+[Godot CI](https://github.com/emerconn/copper-gulch/actions/workflows/ci.yml) runs the same `python tools/check.py` checks on pushes and pull requests. You can also start a run from the Actions tab. The workflow checks out Git LFS files and uses Godot 4.7.2 and gdtoolkit 4.8.0 on Ubuntu.
 
 ## Pre-commit hook
 
