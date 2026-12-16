@@ -2,6 +2,8 @@ class_name GulchSound
 extends Node
 ## Short synthesized arcade cues. Build PCM clips once and reuse them across shots.
 
+enum ShotTone { BOOM, SNAP, RING, KNOCK, SLAPBACK, RASP }
+
 const RATE := 22050
 # Starting frequency, ending frequency, duration, noise mix.
 const CUES := {
@@ -25,6 +27,8 @@ var settings := ConfigFile.new()
 var voices: Dictionary[String, AudioStreamPlayer] = {}
 
 var music: AudioStreamPlayer
+var _shots: Array[AudioStreamPlayer] = []
+var _shot_index := 0
 
 
 func _ready() -> void:
@@ -33,14 +37,22 @@ func _ready() -> void:
 		set_level(bus, settings.get_value("volumes", bus, 100))
 	AudioServer.set_bus_mute(0, muted)
 	set_combat(false)
-	for cue in CUES.keys() + ["shot"]:
-		var player := AudioStreamPlayer.new()
-		player.bus = &"Effects"
-		player.stream = _make_shot() if cue == "shot" else _make_sound(CUES[cue])
-		player.volume_db = -11 if cue != "roll" else -18
-		player.max_polyphony = 3
-		add_child(player)
-		voices[cue] = player
+	for cue in CUES:
+		var clip: AudioStream = _enemy_shots() if cue == "enemy" else _make_sound(CUES[cue])
+		voices[cue] = _voice(clip, -18 if cue == "roll" else -11)
+	voices["reload"] = _voice(_make_ding())
+	for tone in ShotTone.values():
+		_shots.append(_voice(_make_shot(tone)))
+
+
+func _voice(clip: AudioStream, volume_db := -11) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = &"Effects"
+	player.stream = clip
+	player.volume_db = volume_db
+	player.max_polyphony = 3
+	add_child(player)
+	return player
 
 
 func level(bus: String) -> int:
@@ -85,8 +97,19 @@ func set_combat(active: bool) -> void:
 
 
 func play(cue: String) -> void:
-	if not muted:
-		voices[cue].play()
+	if muted:
+		return
+	if cue == "shot":
+		# Play every take once per shuffle, including across partial reloads.
+		if _shot_index == 0:
+			_shots.shuffle()
+			if _shots.front() == voices.get("shot"):
+				_shots.append(_shots.pop_front())
+		voices[cue] = _shots[_shot_index]
+		if not voices[cue].playing:
+			voices[cue].pitch_scale = randf_range(0.95, 1.05)
+		_shot_index = (_shot_index + 1) % _shots.size()
+	voices[cue].play()
 
 
 func _make_sound(params: Array) -> AudioStreamWAV:
@@ -107,29 +130,80 @@ func _make_sound(params: Array) -> AudioStreamWAV:
 	return clip
 
 
-func _make_shot() -> AudioStreamWAV:
-	# Short pitch fall, a low wooden thump and a filtered, receding room tail.
+func _enemy_shots() -> AudioStreamRandomizer:
+	# Vary each playback independently so a new shot won't retune a fading one.
+	var bank := AudioStreamRandomizer.new()
+	bank.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	bank.random_pitch = 1.035
+	bank.random_volume_offset_db = 0.6
+	for i in 4:
+		bank.add_stream(i, _make_sound(CUES.enemy))
+	return bank
+
+
+func _make_shot(tone: ShotTone) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 314
+	rng.seed = 314 + tone
 	var clip := AudioStreamWAV.new()
 	clip.mix_rate = RATE
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	var data := PackedByteArray()
 	var count := int(RATE * 0.36)
 	data.resize(2 * count)
-	var air := 0.0
-	var body := 0.0
-	var angle := 0.0
+	var low := 0.0
+	var mid := 0.0
+	var echo := roundi(RATE * 0.068)
 	for i in count:
 		var t := float(i) / RATE
-		air = lerpf(air, rng.randf_range(-1, 1), 0.28)
-		body = lerpf(body, air, 0.32)
-		angle += TAU * (72 + 205 * exp(-64 * t)) / RATE
-		var thump := sin(angle) * 0.69 * exp(-24 * t)
-		var snap := sin(angle * 2.43) * 0.29 * exp(-53 * t)
-		var sample := thump + snap + body * (1.8 * exp(-45 * t) + 0.6 * exp(-14 * t))
-		if i >= 1544:
-			sample += 0.18 * data.decode_s16((i - 1544) * 2) / 32768.0
-		data.encode_s16(2 * i, int(31000 * tanh(sample) * minf(1, t * 1800)))
+		var phase := TAU * t
+		var noise := rng.randf_range(-1, 1)
+		mid = lerpf(mid, noise, 0.39)
+		low = lerpf(low, mid, 0.13)
+		# Share a short initial crack, then give each take its own rhythm and tone.
+		var sample := noise * 0.75 * exp(-145 * t)
+		match tone:
+			ShotTone.BOOM:
+				var bass := sin(phase * 65 - 13 * exp(-70 * t))
+				sample += (0.83 * bass + 2.4 * low) * exp(-15 * t)
+				sample += mid * 1.5 * exp(-55 * t)
+			ShotTone.SNAP:
+				sample += (1.1 * sin(phase * 201) + 2.1 * mid) * exp(-51 * t)
+				sample += (noise - mid) * 1.6 * exp(-82 * t)
+			ShotTone.RING:
+				sample += (sin(phase * 108) + mid * 2.3) * exp(-37 * t)
+				sample += (0.33 * sin(phase * 858) + 0.19 * sin(phase * 1423)) * exp(-18 * t)
+			ShotTone.KNOCK:
+				var hollow := sin(phase * 157) + 0.6 * sin(phase * 367)
+				sample += (0.82 * hollow + 1.4 * low) * exp(-28 * t)
+				sample += mid * 1.8 * exp(-90 * t)
+			ShotTone.SLAPBACK:
+				sample += (sin(phase * 119 - 9 * exp(-110 * t)) + 3.2 * mid) * exp(-43 * t)
+				if i >= echo:
+					sample += 0.52 * data.decode_s16((i - echo) * 2) / 32768.0
+			ShotTone.RASP:
+				sample += sin(phase * 89 - 5 * exp(-100 * t)) * 0.7 * exp(-32 * t)
+				sample += (mid - low) * 2.5 * exp(-19 * t)
+		var envelope := minf(1, t * 1800) * minf(1, (0.36 - t) * 50)
+		data.encode_s16(2 * i, int(31000 * tanh(sample) * envelope))
+	clip.data = data
+	return clip
+
+
+func _make_ding() -> AudioStreamWAV:
+	# A steady bell note with bright, quickly fading overtones, distinct from the coin sweep.
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = RATE
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var count := int(RATE * 0.5)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var t := float(i) / RATE
+		var angle := TAU * 1174.66 * t
+		var bell := 0.55 * sin(angle) * exp(-10 * t)
+		bell += 0.25 * sin(2.01 * angle) * exp(-18 * t)
+		bell += 0.16 * sin(3.87 * angle) * exp(-38 * t)
+		var envelope := minf(1, t * 500) * minf(1, (0.5 - t) * 50)
+		data.encode_s16(i * 2, int(32000 * bell * envelope))
 	clip.data = data
 	return clip

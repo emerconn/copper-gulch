@@ -117,6 +117,21 @@ const ICONS := [
 		"..xrrrwrrrx..",
 		"..xoooooox...",
 		"...xxxxxx...."
+	],
+	[
+		".............",
+		"..x...x...x..",
+		".xyx.xyx.xyx.",
+		"xwyoxwyoxwyox",
+		"xwyoxwyoxwyox",
+		"xwyoxwyoxwyox",
+		"xxxxxxxxxxxxx",
+		"xpooxpooxpoox",
+		"xpppxpppxpppx",
+		"xxxxxxxxxxxxx",
+		"xwyoxwyoxwyox",
+		"xxxxxxxxxxxxx",
+		"............."
 	]
 ]
 

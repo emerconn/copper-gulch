@@ -10,7 +10,9 @@ Open `project.godot` in Godot and press F5, or run `godot --path .` from the rep
 
 **Copper Gulch** opens a three-room run through Cinder Mine and Sundown Depot. Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still. Dodge red circles and marked shots. Survive two waves per room. Remaining coins fly to the cowboy at every wave clear.
 
-At the first two stops, click one of three free upgrade cards or press **1**, **2**, or **3**. Press **B** to visit the general store or **Enter** to ride straight on. The store offers two additional perks and a healing tonic. Click or press the card number to buy, then press **Enter** to leave. There is no timer. Cash, health, and upgrades carry between rooms and reset on a new run.
+You start with six shots per reload. **Bandolier** increases that to eight for the rest of the run. Reloads start automatically when empty, or press **R** to reload early. Watch the bar at the bottom of the screen and tap **R** when the marker reaches gold to finish instantly. The white center also gives your next shot **+1 damage**. A miss adds a short delay. You can always wait for the ding and keep holding fire.
+
+At the first two stops, click one of three free upgrade cards. Your choice equips immediately and opens the general store, which offers two additional perks and a healing tonic. Click a card to buy it. Click **Ride on** or press **Enter** to leave, with or without a purchase. There is no timer. Cash, health, and upgrades carry between rooms and reset on a new run.
 
 Press Esc before or during the fight to pause and adjust Main, Music, and Effects volume. Dragging the Effects slider plays a preview on release. Levels are saved across launches. Esc resumes, M toggles mute, and R restarts after victory or defeat.
 

@@ -2,10 +2,17 @@ class_name Upgrades
 extends RefCounted
 ## A fresh deck belongs to each run. Only the tonic can be bought again at another stop.
 
-enum Item { DEADEYE, SPURS, TUMBLEWEED, STAR, QUICK_DRAW, BUCKSKIN, TONIC }
+enum Item { DEADEYE, SPURS, TUMBLEWEED, STAR, QUICK_DRAW, BUCKSKIN, TONIC, BANDOLIER }
 
 const TITLES := [
-	"Deadeye", "Silver Spurs", "Tumbleweed", "Tin Star", "Quick Draw", "Buckskin", "Tonic"
+	"Deadeye",
+	"Silver Spurs",
+	"Tumbleweed",
+	"Tin Star",
+	"Quick Draw",
+	"Buckskin",
+	"Tonic",
+	"Bandolier"
 ]
 const DETAILS := [
 	"+1 damage per hit",
@@ -14,11 +21,18 @@ const DETAILS := [
 	"+1 heart, filled",
 	"25% less shot delay",
 	"+0.6s safety after hits",
-	"Heal up to 2 hearts"
+	"Heal up to 2 hearts",
+	"+2 shots per reload"
 ]
-const PRICES := [24, 13, 14, 16, 19, 12, 7]
+const PRICES := [24, 13, 14, 16, 19, 12, 7, 15]
 const PERKS := [
-	Item.DEADEYE, Item.SPURS, Item.TUMBLEWEED, Item.STAR, Item.QUICK_DRAW, Item.BUCKSKIN
+	Item.DEADEYE,
+	Item.SPURS,
+	Item.TUMBLEWEED,
+	Item.STAR,
+	Item.QUICK_DRAW,
+	Item.BUCKSKIN,
+	Item.BANDOLIER
 ]
 
 var owned: Array[int] = []
@@ -94,3 +108,6 @@ func _apply(item: int, hero: Gunhand) -> void:
 			hero.damage += 1
 		Item.BUCKSKIN:
 			hero.hit_protection += 0.6
+		Item.BANDOLIER:
+			hero.gun.capacity += 2
+			hero.gun.refill()

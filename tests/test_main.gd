@@ -138,9 +138,10 @@ func key_press(key: Key) -> void:
 	root.push_input(event)
 
 
-func click(point: Vector2) -> void:
+func click(point: Vector2, double_click := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = point
+	event.double_click = double_click
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
 	root.push_input(event, true)
@@ -154,21 +155,24 @@ func test_stop() -> int:
 	check(arena.sound.music.stream == GulchSound.PORCH, "Expected saloon music")
 	key_press(KEY_ENTER)
 	check(arena.phase == Gulch.Phase.PICK, "Choose an upgrade before leaving")
-	if arena.room == 0:
-		click(Vector2(285, 300))
-	else:
-		key_press(KEY_1)
-	key_press(KEY_2)
+	for key in [KEY_1, KEY_2, KEY_3]:
+		key_press(key)
+	click(Vector2(285, 482))
+	check(deck.selected == -1, "A number or click below a free card picked a perk")
+	click(Vector2(285, 300))
+	check(arena.phase == Gulch.Phase.SHOP, "Choosing a free upgrade must open the store")
 	check(deck.selected == deck.choices[0] and perks + 1 == deck.owned.size(), "One free pick only")
-	check(arena.cash == balance, "The free choice charged cash")
+	click(Vector2(285, 300), true)
+	check(arena.cash == balance and deck.sold.is_empty(), "Free pick also bought a store item")
+	for key in [KEY_1, KEY_2, KEY_3]:
+		key_press(key)
+	check(deck.sold.is_empty() and arena.cash == balance, "Number keys must not buy items")
 	if arena.room == 1:
 		key_press(KEY_ENTER)
 		check(arena.room == 2 and arena.cash == balance, "Skipping must keep the balance")
 		return 0
-	click(Vector2(440, 560))
-	check(arena.phase == Gulch.Phase.SHOP, "Shop did not open")
 	var cost: int = Upgrades.PRICES[deck.stock[0]]
-	key_press(KEY_1)
+	click(Vector2(285, 300))
 	click(Vector2(285, 300))
 	check(arena.cash == balance - cost and deck.owned.size() == perks + 2, "Charge once per item")
 	click(Vector2(830, 550))

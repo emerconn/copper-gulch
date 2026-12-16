@@ -34,9 +34,11 @@ class Shot:
 	var point: Vector2
 	var velocity: Vector2
 	var hostile: bool
+	var damage: int
 
-	func _init(start: Vector2, direction: Vector2, enemy: bool) -> void:
+	func _init(start: Vector2, direction: Vector2, enemy: bool, power := 1) -> void:
 		hostile = enemy
+		damage = power
 		origin = start
 		point = start
 		velocity = direction * (320.0 if enemy else 1120.0)
@@ -52,6 +54,9 @@ var group_timer := 0.0
 var break_timer := 0.0
 var gate := 0
 var hero: Gunhand
+var gun: SixShooter:
+	get:
+		return hero.gun
 var foes: Array[Gunhand] = []
 var shots: Array[Shot] = []
 var coins: Array[Vector2] = []
@@ -72,6 +77,7 @@ var wait_for_release := false
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	hero = _create(Gunhand.Role.COWBOY, START)
+	gun.reloaded.connect(sound.play.bind("reload"))
 	_spawn_group()
 
 
@@ -112,16 +118,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if paused:
 		return
 	if at_stop():
-		for i in 3:
-			if event.is_action_pressed("card_%d" % (i + 1)):
-				select_card(i)
-		if event.is_action_pressed("shop"):
-			visit_shop()
 		if event.is_action_pressed("ride_on"):
 			ride_on()
 		return
 	if event.is_action_pressed("roll"):
 		roll_queued = true
+	if phase == Phase.FIGHT and event.is_action_pressed("reload"):
+		gun.press_reload()
 	if event.is_action_pressed("fire"):
 		fire_buffer = 0.11
 
@@ -189,6 +192,7 @@ func advance(delta: float, movement: Vector2, cursor: Vector2, firing: bool, rol
 			_spawn_group()
 	elif foes.is_empty():
 		shots.clear()
+		gun.refill()
 		phase = Phase.SWEEP
 
 
@@ -212,6 +216,7 @@ func select_card(slot: int) -> void:
 	if paused:
 		return
 	if phase == Phase.PICK and upgrades.choose(slot, hero):
+		phase = Phase.SHOP
 		sound.play("coin")
 	elif phase == Phase.SHOP:
 		var cost := upgrades.purchase(slot, hero, cash)
@@ -220,13 +225,8 @@ func select_card(slot: int) -> void:
 			sound.play("coin")
 
 
-func visit_shop() -> void:
-	if not paused and phase == Phase.PICK and upgrades.selected >= 0:
-		phase = Phase.SHOP
-
-
 func ride_on() -> void:
-	if paused or not at_stop() or upgrades.selected < 0:
+	if paused or phase != Phase.SHOP:
 		return
 	wait_for_release = Input.is_action_pressed("fire")
 	room += 1
@@ -248,6 +248,7 @@ func ride_on() -> void:
 
 func _move_player(delta: float, movement: Vector2, firing: bool, roll: bool) -> void:
 	hero.tick(delta)
+	gun.tick(delta)
 	if roll and hero.recovery <= 0:
 		hero.begin_roll(movement)
 		sound.play("roll")
@@ -259,10 +260,13 @@ func _move_player(delta: float, movement: Vector2, firing: bool, roll: bool) -> 
 	if hero.walking and randf() < 0.22:
 		fx.dust(hero.position, 1)
 	if phase == Phase.FIGHT and firing and hero.cooldown <= 0:
+		var damage := gun.fire(hero.damage)
+		if damage == 0:
+			return
 		hero.cooldown = FIRE_DELAY * hero.fire_scale
 		hero.recoil = 0.1
 		fire_buffer = 0
-		shots.append(Shot.new(hero.shot_origin(), hero.aim, false))
+		shots.append(Shot.new(hero.shot_origin(), hero.aim, false, damage))
 		shake = maxf(1.7, shake)
 		sound.play("shot")
 
@@ -357,7 +361,7 @@ func _move_shots(delta: float) -> void:
 			if shot.hostile:
 				_hurt_player()
 			else:
-				_hit(victim, shot.velocity.normalized())
+				_hit(victim, shot.velocity.normalized(), shot.damage)
 			shots.erase(shot)
 		elif not BOUNDS.grow(60).has_point(end):
 			shots.erase(shot)
@@ -365,11 +369,11 @@ func _move_shots(delta: float) -> void:
 			shot.point = end
 
 
-func _hit(foe: Gunhand, direction: Vector2) -> void:
-	foe.hp -= hero.damage
+func _hit(foe: Gunhand, direction: Vector2, damage: int) -> void:
+	foe.hp -= damage
 	foe.flash = 0.08
 	foe.knock = direction * 190
-	fx.impact(foe.position, foe.hp <= 0, hero.damage)
+	fx.impact(foe.position, foe.hp <= 0, damage)
 	sound.play("hit")
 	if foe.hp <= 0:
 		defeated += 1

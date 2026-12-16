@@ -23,6 +23,7 @@ var roll_cooldown := RECOVERY
 var damage := 1
 var speed_scale := 1.0
 var fire_scale := 1.0
+var gun: SixShooter
 var hit_protection := 1.05
 var role: Role
 var hp: int
@@ -44,6 +45,8 @@ var knock := Vector2.ZERO
 
 func _init(kind: Role, point: Vector2) -> void:
 	role = kind
+	if role == Role.COWBOY:
+		gun = SixShooter.new()
 	position = point
 	max_hp = [5, 2, 3][kind]
 	hp = max_hp

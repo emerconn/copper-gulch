@@ -9,8 +9,8 @@ const GOLD := Color("ffbf50")
 const BLUE := Color("64ffdf")
 const TRIM := Color("cd7f3d")
 
-const SHOP_BUTTON := Rect2(287, 535, 323, 67)
 const NEXT_BUTTON := Rect2(650, 535, 343, 67)
+const RELOAD_TRACK := Rect2(240, 672, 800, 22)
 const ROWS := ["Main", "Music", "Effects"]
 var sliders: Array[HSlider] = []
 
@@ -114,7 +114,7 @@ func _heart(p: Vector2, filled: bool) -> void:
 
 
 func _status() -> void:
-	_plaque(Rect2(20, 18, 218, 83))
+	_plaque(Rect2(20, 18, 395, 83))
 	for i in game.hero.max_hp:
 		_heart(
 			Vector2(
@@ -126,6 +126,8 @@ func _status() -> void:
 	draw_rect(Rect2(95, 70, 122, 15), INK)
 	var ready := clampf(1.0 - game.hero.recovery / game.hero.roll_cooldown, 0, 1)
 	draw_rect(Rect2(98, 73, roundf(116 * ready), 9), BLUE if ready >= 1 else TRIM)
+	draw_rect(Rect2(237, 34, 2, 51), TRIM)
+	_ammo()
 
 	if not game.upgrades.owned.is_empty():
 		_plaque(Rect2(20, 108, 26 + 32 * game.upgrades.owned.size(), 44))
@@ -141,6 +143,71 @@ func _status() -> void:
 	_text("$%02d" % game.cash, 1207, 58, 25, GOLD, ThemeDB.fallback_font)
 	if GulchSound.muted:
 		_text("MUTED", 1208, 108, 20)
+
+
+func _ammo() -> void:
+	var gun := game.gun
+	for i in gun.capacity:
+		var x := 258 + roundi(125.0 * i / (gun.capacity - 1))
+		var filled := i < gun.rounds
+		var color := GOLD if filled else Color("74404a")
+		if gun.bonus_ready and i == gun.rounds - 1:
+			color = BLUE
+		draw_rect(Rect2(x + 3, 35, 6, 4), color)
+		draw_rect(Rect2(x, 39, 12, 14), color)
+		draw_rect(Rect2(x, 55, 12, 3), color)
+		if filled:
+			draw_rect(Rect2(x + 2, 40, 3, 11), CREAM)
+	if gun.state == SixShooter.State.MISSED:
+		_text("MISSED", 326, 84, 18, Color("ff786a"))
+	elif gun.is_reloading():
+		_text("R  ON GOLD", 326, 84, 18, GOLD)
+	elif gun.bonus_ready:
+		_text("+1 DAMAGE", 326, 84, 18, BLUE)
+	else:
+		_text("R", 280, 84, 18, GOLD)
+		_text("RELOAD", 340, 84, 18)
+
+
+func _reload_meter() -> void:
+	var gun := game.gun
+	if gun.state == SixShooter.State.READY:
+		return
+	if not gun.is_reloading():
+		var perfect := gun.state == SixShooter.State.PERFECT
+		_plaque(Rect2(465, 656, 350, 54))
+		_star(Vector2(496, 683), 11)
+		_star(Vector2(784, 683), 11)
+		if perfect:
+			_text("PERFECT!  +1 DAMAGE", 640, 691, 24, BLUE)
+		else:
+			_text("QUICK RELOAD!", 640, 691, 24, GOLD)
+		return
+
+	_plaque(Rect2(124, 656, 1032, 54))
+	var track := RELOAD_TRACK
+	var cursor := track.position.x + roundf(track.size.x * gun.progress)
+	draw_rect(track.grow(4), INK)
+	draw_rect(track, Color("70404a"))
+	var missed := gun.state == SixShooter.State.MISSED
+	var fill := Color("ff6157") if missed else BLUE
+	draw_rect(Rect2(track.position, Vector2(cursor - track.position.x, track.size.y)), fill)
+	if missed:
+		_text("MISSED", 184, 690, 21, fill)
+		_text("WAIT", 1096, 690, 21, CREAM)
+	else:
+		_text("TAP", 165, 690, 21)
+		draw_rect(Rect2(192, 669, 28, 28), GOLD)
+		draw_string(PIXEL, Vector2(199, 691), "R", 0, -1, 23, INK)
+		_text("ON GOLD", 1096, 690, 20, GOLD)
+		for zone in [SixShooter.QUICK_ZONE, SixShooter.PERFECT_ZONE]:
+			var left := track.position.x + roundf(track.size.x * zone.x)
+			var width := roundf(track.size.x * (zone.y - zone.x))
+			var band := Rect2(left, track.position.y, width, track.size.y)
+			draw_rect(band, GOLD if zone == SixShooter.QUICK_ZONE else Color.WHITE)
+	var marker := Rect2(cursor - 4, track.position.y - 7, 8, track.size.y + 14)
+	draw_rect(marker.grow(3), INK)
+	draw_rect(marker, CREAM)
 
 
 func _controls() -> void:
@@ -177,6 +244,7 @@ func _pause_menu() -> void:
 	_text("M   Unmute" if GulchSound.muted else "M   Mute", 640, 473, 21, CREAM)
 	_plaque(Rect2(505, 530, 270, 61))
 	_text("ESC   Resume", 640, 569, 26, GOLD)
+	_text("Tap R on gold for a quick reload. Hit white for +1 damage.", 640, 625, 20)
 	_controls()
 
 
@@ -216,6 +284,8 @@ func _draw() -> void:
 		_title("WAVE CLEARED", 225, 44)
 		_plaque(Rect2(499, 250, 282, 48))
 		_text("Wave 2 in %d" % ceili(game.break_timer), 640, 282, 23, GOLD, ThemeDB.fallback_font)
+	elif game.phase == Gulch.Phase.FIGHT:
+		_reload_meter()
 	_crosshair(get_viewport().get_mouse_position())
 
 
@@ -230,47 +300,46 @@ func _crosshair(p: Vector2) -> void:
 
 
 func _card_rect(slot: int) -> Rect2:
-	return Rect2(132 + 348 * slot, 194, 320, 302)
+	var x := 132 + 348 * slot
+	if game.phase == Gulch.Phase.SHOP:
+		return Rect2(x, 194, 320, 302)
+	return Rect2(x, 226, 320, 238)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not game.at_stop() or game.paused or not event.is_action_pressed("fire"):
+	if not game.at_stop() or game.paused or not event is InputEventMouseButton:
+		return
+	if event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
 		return
 	get_viewport().set_input_as_handled()
-	var cursor := get_viewport().get_mouse_position()
-	if event is InputEventMouseButton:
-		cursor = event.position
+	# The shop opens under the pointer. A double-click on a free pick must not spend cash.
+	if game.phase == Gulch.Phase.SHOP and event.double_click:
+		return
+	var cursor: Vector2 = event.position
 	for i in 3:
 		if _card_rect(i).has_point(cursor):
 			game.select_card(i)
 			return
-	if SHOP_BUTTON.has_point(cursor):
-		game.visit_shop()
-	elif NEXT_BUTTON.has_point(cursor):
+	if game.phase == Gulch.Phase.SHOP and NEXT_BUTTON.has_point(cursor):
 		game.ride_on()
 
 
 func _stop_menu() -> void:
-	var deck := game.upgrades
 	var shop := game.phase == Gulch.Phase.SHOP
 	draw_rect(Rect2(0, 0, 1280, 720), Color("170e20c9"))
 	_status()
-	_title("GENERAL STORE" if shop else "ROOM CLEARED", 110, 51)
-	var prompt := "Pick one free upgrade for this run"
+	_title("GENERAL STORE" if shop else "ROOM CLEARED", 110, 46)
 	if shop:
-		prompt = "Spend your cash or save it for the trail"
-	elif deck.selected >= 0:
-		prompt = Upgrades.TITLES[deck.selected] + " equipped"
-	_text(prompt, 640, 160, 25, BLUE if deck.selected >= 0 else CREAM)
+		var equipped: String = Upgrades.TITLES[game.upgrades.selected]
+		_text(equipped + " equipped", 640, 160, 25, BLUE)
+	else:
+		_text("Click a card to choose one free upgrade", 640, 160, 25)
 	for i in 3:
 		_card(i, shop)
-	if deck.selected < 0:
-		_text("Click a card or press 1, 2 or 3", 640, 570, 23, CREAM, ThemeDB.fallback_font)
-		return
 	if not shop:
-		_button(SHOP_BUTTON, "B    Visit shop")
-	else:
-		_text("No purchase required", 450, 577, 22)
+		_text("The general store opens after your choice", 640, 550, 22)
+		return
+	_text("No purchase required", 450, 577, 22)
 	_button(NEXT_BUTTON, "Enter    Ride on")
 	_text("Next stop   " + Gulch.ROOMS[game.room + 1], 640, 660, 23, CREAM)
 
@@ -288,13 +357,9 @@ func _card(slot: int, shop: bool) -> void:
 	var item := deck.stock[slot] if shop else deck.choices[slot]
 	var box := _card_rect(slot)
 	var x := box.get_center().x
-	var status := ""
-	if shop:
-		status = deck.unavailable(item, game.hero, game.cash)
-	elif deck.selected >= 0:
-		status = "Equipped" if deck.selected == item else "Passed"
+	var status := deck.unavailable(item, game.hero, game.cash) if shop else ""
 	var hover := status.is_empty() and box.has_point(get_viewport().get_mouse_position())
-	var highlight := hover or status in ["Equipped", "Sold"]
+	var highlight := hover or status == "Sold"
 	if hover:
 		box.position.y -= 6
 	var y := box.position.y
@@ -306,12 +371,8 @@ func _card(slot: int, shop: bool) -> void:
 	Badges.paint(self, item, Vector2(x, y + 74), 6)
 	_text(Upgrades.TITLES[item], x, y + 167, 28, CREAM, DISPLAY)
 	_text(Upgrades.DETAILS[item], x, y + 204, 20, CREAM, ThemeDB.fallback_font)
+	if not shop:
+		return
 	draw_rect(Rect2(x - 125, y + 222, 250, 2), TRIM)
-	var label := "Free" if not shop else "Buy   $%d" % Upgrades.PRICES[item]
-	if status.is_empty():
-		label = "%d     %s" % [slot + 1, label]
-	else:
-		label = status
+	var label := "Buy   $%d" % Upgrades.PRICES[item] if status.is_empty() else status
 	_text(label, x, y + 267, 22, BLUE if highlight else GOLD, ThemeDB.fallback_font)
-	if status == "Passed":
-		draw_rect(box.grow(-5), Color("20152586"))
