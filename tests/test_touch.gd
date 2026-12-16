@@ -47,6 +47,7 @@ func click(emulated: bool) -> void:
 
 
 func run_test() -> void:
+	test_safe_area()
 	change_scene_to_file("res://main/main.tscn")
 	await scene_changed
 	game = current_scene
@@ -68,6 +69,21 @@ func run_test() -> void:
 	await scene_changed
 	check(current_scene.phase == Gulch.Phase.READY, "Ride again did not restart the run")
 	quit(1 if failed else 0)
+
+
+func test_safe_area() -> void:
+	var controls := TouchControls.new()
+	# A 844 × 390 landscape viewport with 59 px side insets and a 21 px home indicator.
+	controls.area = Rect2(-139, 0, 1558, 720)
+	controls._layout(Vector4(109, 0, 109, 39))
+	var safe := controls.area.grow_individual(-109, 0, -109, -39)
+	check(controls.stick.x - TouchControls.STICK_RADIUS >= safe.position.x, "Stick behind cutout")
+	check(controls.roll.x + TouchControls.ROLL_RADIUS <= safe.end.x, "Roll behind cutout")
+	check(controls.fire.x + TouchControls.FIRE_RADIUS <= safe.end.x, "Fire behind cutout")
+	check(controls.bottom_offset.y + 708 <= safe.end.y, "Reload meter under home indicator")
+	check(controls.press(1, controls.fire) == &"fire", "Fire hit area did not move with the button")
+	controls._layout(Vector4.ZERO)
+	check(controls.fire == controls.area.end - Vector2(145, 163), "Insets persisted after resize")
 
 
 func test_stick_and_fire() -> void:

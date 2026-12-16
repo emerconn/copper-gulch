@@ -1,0 +1,14 @@
+{
+  "name": "Copper Gulch",
+  "short_name": "Copper Gulch",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#261725",
+  "theme_color": "#261725",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "star.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

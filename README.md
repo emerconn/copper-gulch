@@ -14,6 +14,8 @@ Open `project.godot` in Godot and press F5, or run `godot --path .` from the rep
 
 Turn your phone sideways. Tap **Fullscreen** on the opening screen or pause menu if your browser supports it. Turning upright during a fight pauses the game.
 
+On iPhone, open the game in Safari and choose **Share → Add to Home Screen**. Leave **Open as Web App** on if shown, then tap **Add**. Launch **Copper Gulch** from the new icon and turn your phone sideways to play without Safari’s toolbars.
+
 Drag the left stick to move. The gold brackets mark the nearest outlaw. Tap **Fire** for one shot or hold it to keep shooting. Tap **Roll** to dodge in the direction you're moving, or toward the target when standing still. Tap **Reload** to reload early or time a quick reload. Tap the pause icon for sound settings.
 
 Phones and tablets start with touch controls. On a touchscreen computer, tap to switch to touch controls. Press a key or click the mouse to return to manual aim.

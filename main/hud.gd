@@ -120,7 +120,7 @@ func _heart(p: Vector2, filled: bool) -> void:
 
 
 func _status() -> void:
-	draw_set_transform(Vector2(0, touch.area.position.y))
+	draw_set_transform(Vector2(0, touch.hud_top))
 	_plaque(Rect2(20, 18, 395, 83))
 	for i in game.hero.max_hp:
 		_heart(
@@ -312,6 +312,10 @@ func _draw() -> void:
 			_text("Move or fire to start", 640, 295, 24, GOLD)
 			if touch.can_fullscreen and get_window().mode != Window.MODE_FULLSCREEN:
 				_button(TouchControls.FULLSCREEN, "Fullscreen")
+			elif touch.show_home_screen_tip:
+				_plaque(Rect2(406, 475, 468, 96))
+				_text("Play without Safari bars", 640, 514, 26, GOLD)
+				_text("Share > Add to Home Screen", 640, 550, 27)
 			draw_set_transform(touch.bottom_offset)
 			_plaque(Rect2(286, 625, 596, 65))
 			_text("Drag to move   •   Hold FIRE to shoot", 584, 667, 27)
@@ -351,6 +355,10 @@ func _rotate_prompt() -> void:
 	_star(Vector2(639, 343), 50)
 	_text("Turn your device sideways", 640, 550, 62, CREAM)
 	_text("to play in landscape", 640, 629, 53, GOLD)
+	if touch.show_home_screen_tip and touch.area.end.y > 1020:
+		_text("To play without Safari bars", 640, 810, 48, GOLD)
+		_text("Share > Add to Home Screen", 640, 877, 51)
+		_text("Then open the new icon.", 640, 944, 46)
 
 
 func _disc(p: Vector2, radius: float, trim: Color, pressed := false) -> void:

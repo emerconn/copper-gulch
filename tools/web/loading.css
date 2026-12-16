@@ -3,7 +3,15 @@
   src: url("./Rye-Regular.ttf");
 }
 
-body, #status {
+:root {
+  /* Godot draws the scenery edge to edge and insets only the controls. */
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body, #status {
   background: #261725;
 }
 

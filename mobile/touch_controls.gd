@@ -14,7 +14,9 @@ const RESTART := Rect2(477, 410, 326, 90)
 var enabled := false
 var portrait := false
 var can_fullscreen := false
+var show_home_screen_tip := false
 var area := Rect2(Vector2.ZERO, STAGE)
+var hud_top := 0.0
 var stick: Vector2
 var fire: Vector2
 var roll: Vector2
@@ -42,8 +44,15 @@ func prefers_touch() -> bool:
 func configure(window: Window, active: bool) -> void:
 	enabled = active
 	if active and OS.has_feature("web"):
-		var document := JavaScriptBridge.get_interface("document")
-		can_fullscreen = document.fullscreenEnabled or document.webkitFullscreenEnabled
+		var browser := JavaScriptBridge.get_interface("window")
+		var document: JavaScriptObject = browser.document
+		var standalone: bool = (
+			browser.navigator.standalone or browser.matchMedia("(display-mode: standalone)").matches
+		)
+		can_fullscreen = (
+			not standalone and (document.fullscreenEnabled or document.webkitFullscreenEnabled)
+		)
+		show_home_screen_tip = OS.has_feature("web_ios") and not standalone and not can_fullscreen
 	mute_box = Rect2(213 if can_fullscreen else 371, 525, 250, 88)
 	resume_box = Rect2(817 if can_fullscreen else 659, 525, 250, 88)
 	window.content_scale_aspect = (
@@ -58,13 +67,34 @@ func resize(window: Window) -> void:
 	window.global_canvas_transform = Transform2D(0, margin)
 	area = Rect2(-margin, STAGE + 2 * margin)
 	portrait = area.size.y > area.size.x
-	pause_box = Rect2(780, area.position.y + 15, 84, 84)
+	_layout(_web_insets() if enabled and OS.has_feature("web") else Vector4.ZERO)
+
+
+func _web_insets() -> Vector4:
+	# CSS pixels and Godot canvas coordinates differ with device density and stretch.
+	var browser := JavaScriptBridge.get_interface("window")
+	var style: JavaScriptObject = browser.getComputedStyle(browser.document.documentElement)
+	var insets := Vector4(
+		String(style.getPropertyValue("--safe-left")).to_float(),
+		String(style.getPropertyValue("--safe-top")).to_float(),
+		String(style.getPropertyValue("--safe-right")).to_float(),
+		String(style.getPropertyValue("--safe-bottom")).to_float()
+	)
+	return insets * (area.size.x / maxf(1, browser.innerWidth))
+
+
+func _layout(insets: Vector4) -> void:
+	hud_top = area.position.y + maxf(0, insets.y - 12)
+	pause_box = Rect2(780, hud_top + 15, 84, 84)
+	# Preserve the usual spacing where the existing gap already clears the cutout.
+	stick = Vector2(area.position.x + maxf(155, insets.x + STICK_RADIUS + 8), area.end.y - 165)
+	var right := area.end.x - maxf(0, insets.z + ROLL_RADIUS + 8 - 118)
+	roll = Vector2(right - 118, area.end.y - 328)
+	fire = Vector2(right - 145, area.end.y - 163)
+	reload_box = Rect2(Vector2(right - 380, area.end.y - 145), Vector2(138, 94))
 	# Center the hints and meter between the thumbs, up to the center of the screen.
-	bottom_offset = Vector2(minf(margin.x, 56), margin.y)
-	stick = Vector2(area.position.x + 155, area.end.y - 165)
-	fire = area.end - Vector2(145, 163)
-	roll = area.end - Vector2(118, 328)
-	reload_box = Rect2(area.end - Vector2(380, 145), Vector2(138, 94))
+	var bottom := area.end.y - maxf(0, insets.w - 12)
+	bottom_offset = Vector2(minf(right - STAGE.x, 56), bottom - STAGE.y)
 
 
 func reset() -> void:
