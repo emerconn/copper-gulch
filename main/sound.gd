@@ -36,7 +36,6 @@ func _ready() -> void:
 	for bus in BUSES:
 		set_level(bus, settings.get_value("volumes", bus, 100))
 	AudioServer.set_bus_mute(0, muted)
-	set_combat(false)
 	for cue in CUES:
 		var clip: AudioStream = _enemy_shots() if cue == "enemy" else _make_sound(CUES[cue])
 		voices[cue] = _voice(clip, -18 if cue == "roll" else -11)
@@ -75,8 +74,11 @@ func toggle_mute() -> void:
 	AudioServer.set_bus_mute(0, muted)
 
 
-func pause_music(value: bool) -> void:
-	music.stream_paused = value
+func sync_music(audible: bool) -> void:
+	if music:
+		music.stream_paused = not audible
+	elif audible:
+		set_combat(false)
 
 
 func set_combat(active: bool) -> void:

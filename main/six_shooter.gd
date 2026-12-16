@@ -6,7 +6,7 @@ signal reloaded
 enum State { READY, LOADING, MISSED, QUICK, PERFECT }
 
 const BASE_CAPACITY := 6
-const DURATION := 1.1
+const DURATION := 1.25
 const MISS_PENALTY := 0.35
 const QUICK_ZONE := Vector2(0.36, 0.64)
 const PERFECT_ZONE := Vector2(0.45, 0.55)

@@ -12,7 +12,9 @@ Open `project.godot` in Godot and press F5, or run `godot --path .` from the rep
 
 ### Touch controls
 
-Turn your phone sideways and tap **Fullscreen** on the opening screen or pause menu. Tap the inward corners at the top right to exit. Turning upright during a fight pauses the game.
+Turn your phone sideways to bring up the touch controls and cue the opening music. If the browser blocks autoplay, tap the title to enable sound without starting the fight.
+
+Tap **Fullscreen** on the opening screen or pause menu. Tap the inward corners at the top right to exit. Turning upright during a fight pauses the game.
 
 On iPhone, Safari may need a swipe up to hide its toolbar. Swipe up on the prompt, or choose **Page Menu → Hide Toolbar** in Safari and tap **Continue**. If the toolbar stays hidden after you exit, tap the bottom of the screen to bring it back.
 

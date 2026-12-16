@@ -48,6 +48,7 @@ func click(emulated: bool) -> void:
 
 func run_test() -> void:
 	test_safe_area()
+	test_mobile_startup()
 	change_scene_to_file("res://main/main.tscn")
 	await scene_changed
 	game = current_scene
@@ -72,23 +73,63 @@ func run_test() -> void:
 	quit(1 if failed else 0)
 
 
+func test_mobile_startup() -> void:
+	var original := root.size
+	root.size = Vector2i(390, 844)
+	game = preload("res://main/main.tscn").instantiate()
+	pad = game.touch
+	pad.mobile = true
+	root.add_child(game)
+	check(pad.enabled and pad.portrait, "Mobile launch should show the rotation prompt")
+	check(game.sound.music == null, "Opening music started in portrait")
+	click(false)
+	tap(pad.fire)
+	game._physics_process(STEP)
+	check(pad.portrait and game.phase == Gulch.Phase.READY, "Launch click bypassed portrait")
+
+	root.size = Vector2i(844, 390)
+	click(false)
+	game._physics_process(STEP)
+	check(pad.enabled and not pad.portrait, "Rotation should reveal touch controls")
+	check(game.phase == Gulch.Phase.READY and game.shots.is_empty(), "Rotation started a fight")
+	check(
+		game.sound.music != null and game.sound.music.stream == GulchSound.PORCH,
+		"Landscape should cue the opening music before play"
+	)
+	tap(pad.fire)
+	game._physics_process(STEP)
+	check(game.phase == Gulch.Phase.FIGHT, "A fresh fire tap should start the fight")
+	root.size = Vector2i(390, 844)
+	check(game.paused, "Rotating upright during combat should pause")
+	game.free()
+	root.size = original
+
+
 func test_safe_area() -> void:
 	var controls := TouchControls.new()
 	# A 844 × 390 landscape viewport with 59 px side insets and a 21 px home indicator.
 	controls.area = Rect2(-139, 0, 1558, 720)
 	controls._layout(Vector4(109, 0, 109, 39))
 	var safe := controls.area.grow_individual(-109, 0, -109, -39)
-	check(safe.encloses(controls.exit_box), "Exit fullscreen behind cutout")
+	var left := controls.left_status.x + 20
+	var right := controls.right_status.x + 1260
+	check(left > controls.area.position.x and left < safe.position.x, "Unused left corner")
+	check(right < controls.area.end.x and right > safe.end.x, "Unused right corner")
+	check(controls.exit_box.end.x == right, "Exit should align with the score")
 	check(controls.exit_box.position.y >= 115, "Exit fullscreen overlaps the score")
-	check(controls.stick.x - TouchControls.STICK_RADIUS >= safe.position.x, "Stick behind cutout")
-	check(controls.roll.x + TouchControls.ROLL_RADIUS <= safe.end.x, "Roll behind cutout")
-	check(controls.fire.x + TouchControls.FIRE_RADIUS <= safe.end.x, "Fire behind cutout")
+	check(controls.pause_box.end.x < right - 377, "Pause overlaps the score")
+	check(controls.stick.x - TouchControls.STICK_RADIUS < safe.position.x, "Stick too far in")
+	check(controls.fire.x + TouchControls.FIRE_RADIUS > safe.end.x, "Fire too far in")
+	check(safe.has_point(controls.stick) and safe.has_point(controls.fire), "Thumb behind cutout")
+	check(controls.roll.x + 40 <= safe.end.x, "Roll label behind cutout")
 	check(controls.bottom_offset.y + 708 <= safe.end.y, "Reload meter under home indicator")
+	for button in [controls.fire, controls.roll, controls.reload_box.get_center()]:
+		check(controls.area.has_point(button), "Button outside the viewport")
 	check(controls.press(1, controls.fire) == &"fire", "Fire hit area did not move with the button")
+	check(controls.press(2, controls.pause_box.get_center()) == &"toggle_pause", "Pause hit area")
 	controls._layout(Vector4.ZERO)
-	check(controls.fire == controls.area.end - Vector2(145, 163), "Insets persisted after resize")
-
-	check(controls.exit_box.position.x > 1260, "Exit should use the space beside the score")
+	check(controls.fire == controls.area.end - Vector2(118, 163), "Insets persisted after resize")
+	check(controls.right_status.x == 139, "Score should follow the wide viewport")
 
 
 func test_fullscreen_input() -> void:

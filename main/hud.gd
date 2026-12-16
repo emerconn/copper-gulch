@@ -11,7 +11,8 @@ const TRIM := Color("cd7f3d")
 
 const NEXT_BUTTON := Rect2(650, 535, 343, 67)
 const TOUCH_NEXT := Rect2(650, 525, 343, 90)
-const RELOAD_TRACK := Rect2(240, 672, 800, 22)
+const RELOAD_TRACK := Rect2(240, 666, 800, 30)
+const TOUCH_TRACK := Rect2(326, 662, 518, 30)
 const ROWS := ["Main", "Music", "Effects"]
 var sliders: Array[HSlider] = []
 var shop_opened_at := 0
@@ -120,7 +121,7 @@ func _heart(p: Vector2, filled: bool) -> void:
 
 
 func _status() -> void:
-	draw_set_transform(Vector2(0, touch.hud_top))
+	draw_set_transform(touch.left_status)
 	_plaque(Rect2(20, 18, 395, 83))
 	for i in game.hero.max_hp:
 		_heart(
@@ -140,6 +141,7 @@ func _status() -> void:
 		_plaque(Rect2(20, 108, 26 + 32 * game.upgrades.owned.size(), 44))
 		for i in game.upgrades.owned.size():
 			Badges.paint(self, game.upgrades.owned[i], Vector2(49 + 32 * i, 130), 2)
+	draw_set_transform(touch.right_status)
 	_plaque(Rect2(883, 18, 377, 62))
 	_text("ROOM", 932, 56, 22)
 	_text("%d/3" % (game.room + 1), 989, 57, 23, GOLD, ThemeDB.fallback_font)
@@ -166,11 +168,9 @@ func _ammo() -> void:
 		draw_rect(Rect2(x, 55, 12, 3), color)
 		if filled:
 			draw_rect(Rect2(x + 2, 40, 3, 11), CREAM)
-	if gun.state == SixShooter.State.MISSED:
-		_text("MISSED", 326, 84, 18, Color("ff786a"))
-	elif gun.is_reloading():
-		_text("ON GOLD" if touch.enabled else "R  ON GOLD", 326, 84, 18, GOLD)
-	elif gun.bonus_ready:
+	if gun.is_reloading():
+		return
+	if gun.bonus_ready:
 		_text("+1 DAMAGE", 326, 84, 18, BLUE)
 	elif touch.enabled:
 		_text("AUTO AIM", 326, 84, 18, BLUE)
@@ -183,47 +183,31 @@ func _reload_meter() -> void:
 	var gun := game.gun
 	if gun.state == SixShooter.State.READY:
 		return
+	var track := TOUCH_TRACK if touch.enabled else RELOAD_TRACK
+	_plaque(track.grow(16))
+	draw_rect(track.grow(5), INK)
 	if not gun.is_reloading():
 		var perfect := gun.state == SixShooter.State.PERFECT
-		_plaque(Rect2(465, 656, 350, 54))
-		_star(Vector2(496, 683), 11)
-		_star(Vector2(784, 683), 11)
-		if perfect:
-			_text("PERFECT!  +1 DAMAGE", 640, 691, 24, BLUE)
-		else:
-			_text("QUICK RELOAD!", 640, 691, 24, GOLD)
+		draw_rect(track, BLUE if perfect else GOLD)
+		draw_circle(track.get_center(), 23, INK)
+		_star(track.get_center(), 18)
 		return
 
-	var track := RELOAD_TRACK
-	var missed := gun.state == SixShooter.State.MISSED
-	if touch.enabled:
-		_plaque(Rect2(298, 620, 574, 88))
-		track = Rect2(326, 664, 518, 22)
-		_text("MISSED" if missed else "TAP RELOAD ON GOLD", 585, 652, 26, GOLD)
-	else:
-		_plaque(Rect2(124, 656, 1032, 54))
 	var cursor := track.position.x + roundf(track.size.x * gun.progress)
-	draw_rect(track.grow(4), INK)
-	draw_rect(track, Color("70404a"))
+	var missed := gun.state == SixShooter.State.MISSED
+	draw_rect(track, Color("211522"))
 	var fill := Color("ff6157") if missed else BLUE
 	draw_rect(Rect2(track.position, Vector2(cursor - track.position.x, track.size.y)), fill)
-	if missed and not touch.enabled:
-		_text("MISSED", 184, 690, 21, fill)
-		_text("WAIT", 1096, 690, 21, CREAM)
-	elif not touch.enabled:
-		_text("TAP", 165, 690, 21)
-		draw_rect(Rect2(192, 669, 28, 28), GOLD)
-		draw_string(PIXEL, Vector2(199, 691), "R", 0, -1, 23, INK)
-		_text("ON GOLD", 1096, 690, 20, GOLD)
 	if not missed:
 		for zone in [SixShooter.QUICK_ZONE, SixShooter.PERFECT_ZONE]:
 			var left := track.position.x + roundf(track.size.x * zone.x)
 			var width := roundf(track.size.x * (zone.y - zone.x))
 			var band := Rect2(left, track.position.y, width, track.size.y)
 			draw_rect(band, GOLD if zone == SixShooter.QUICK_ZONE else Color.WHITE)
-	var marker := Rect2(cursor - 4, track.position.y - 7, 8, track.size.y + 14)
-	draw_rect(marker.grow(3), INK)
-	draw_rect(marker, CREAM)
+	var marker := Rect2(cursor - 7, track.position.y - 9, 14, track.size.y + 18)
+	draw_rect(marker.grow(5), Color("100b19"))
+	draw_rect(marker, Color.WHITE)
+	draw_rect(marker.grow(-4), Color("d51b45"))
 
 
 func _controls() -> void:
@@ -249,7 +233,7 @@ func _title(words: String, y: int, size: int) -> void:
 
 func _pause_menu() -> void:
 	_title("PAUSED", 149, 60)
-	_plaque(Rect2(302, 187, 676, 309))
+	_plaque(Rect2(302, 187, 676, 276 if touch.enabled else 309))
 	_text("AUDIO", 640, 236, 26, GOLD, DISPLAY)
 	_star(Vector2(546, 226), 10)
 	_star(Vector2(734, 226), 10)
@@ -258,7 +242,6 @@ func _pause_menu() -> void:
 		_text(ROWS[i], 407, y, 25)
 		_text("%d%%" % sliders[i].value, 886, y, 23, GOLD, ThemeDB.fallback_font)
 	if touch.enabled:
-		_text("Tap Reload on gold. Hit white for +1 damage.", 640, 472, 24)
 		_button(touch.mute_box, "Unmute" if GulchSound.muted else "Mute")
 		_button(touch.resume_box, "Resume")
 		if touch.can_fullscreen:
@@ -268,8 +251,6 @@ func _pause_menu() -> void:
 	_text("M   Unmute" if GulchSound.muted else "M   Mute", 640, 473, 21, CREAM)
 	_plaque(Rect2(505, 530, 270, 61))
 	_text("ESC   Resume", 640, 569, 26, GOLD)
-	_text("Tap R on gold for a quick reload. Hit white for +1 damage.", 640, 625, 20)
-	_controls()
 
 
 func _draw() -> void:

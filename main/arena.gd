@@ -49,6 +49,7 @@ class Shot:
 
 var phase := Phase.READY
 var paused := false
+var focused := true
 var room := 0
 var upgrades := Upgrades.new()
 var wave := 0
@@ -81,6 +82,7 @@ var touch := TouchControls.new()
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	touch.configure(get_window(), touch.prefers_touch())
+	sound.sync_music(not touch.portrait)
 	get_window().size_changed.connect(_resize)
 	hero = _create(Gunhand.Role.COWBOY, START)
 	gun.reloaded.connect(sound.play.bind("reload"))
@@ -93,6 +95,10 @@ func _exit_tree() -> void:
 
 func _resize() -> void:
 	touch.resize(get_window())
+	sound.sync_music(focused and not touch.portrait)
+	if phase == Phase.READY:
+		fire_buffer = 0
+		roll_queued = false
 	if touch.portrait and phase in [Phase.FIGHT, Phase.SWEEP, Phase.BREAK]:
 		_pause(true)
 	queue_redraw()
@@ -103,7 +109,8 @@ func _notification(what: int) -> void:
 		is_node_ready()
 		and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN]
 	):
-		sound.pause_music(what == NOTIFICATION_APPLICATION_FOCUS_OUT)
+		focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+		sound.sync_music(focused and not touch.portrait)
 	if (
 		what == NOTIFICATION_APPLICATION_FOCUS_OUT
 		and phase in [Phase.FIGHT, Phase.SWEEP, Phase.BREAK]
@@ -135,7 +142,12 @@ func _input(event: InputEvent) -> void:
 		and (event is InputEventKey or event is InputEventMouseButton)
 		and event.is_pressed()
 	):
-		touch.configure(get_window(), false)
+		# iOS can deliver a compatibility click while opening a Home Screen app.
+		# Consume it before the same event can switch modes and fire.
+		if touch.mobile:
+			get_viewport().set_input_as_handled()
+		else:
+			touch.configure(get_window(), false)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -41,7 +41,7 @@ html, body, #status {
   font: 16px system-ui, sans-serif;
 }
 
-@media (pointer: coarse) and (hover: none) {
+@media (pointer: coarse) and (hover: none), (display-mode: standalone) and (any-pointer: coarse) {
   #status::after {
     content: "Play by touch in landscape";
   }
