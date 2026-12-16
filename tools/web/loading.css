@@ -27,8 +27,20 @@ body, #status {
 }
 
 #status::after {
-  content: "Keyboard and mouse required";
+  content: "Play with a keyboard and mouse";
   text-align: center;
   color: #ffcf83;
   font: 16px system-ui, sans-serif;
+}
+
+@media (pointer: coarse) and (hover: none) {
+  #status::after {
+    content: "Play by touch in landscape";
+  }
+}
+
+#canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }

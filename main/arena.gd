@@ -15,6 +15,9 @@ const BOUNDS := Rect2(136, 190, 1008, 436)
 const START := Vector2(640, 410)
 const WALK := 260.0
 const FIRE_DELAY := 0.22
+const ACTIONS := [
+	&"toggle_audio", &"restart", &"toggle_pause", &"ride_on", &"roll", &"reload", &"fire"
+]
 const GATES := [
 	Vector2(145, 215),
 	Vector2(1135, 590),
@@ -68,6 +71,7 @@ var hit_flash := 0.0
 var fire_buffer := 0.0
 var roll_queued := false
 var wait_for_release := false
+var touch := TouchControls.new()
 
 @onready var actors: Node2D = $Actors
 @onready var fx: DustEffects = $Effects
@@ -76,6 +80,8 @@ var wait_for_release := false
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	touch.configure(get_window(), touch.prefers_touch())
+	get_window().size_changed.connect(_resize)
 	hero = _create(Gunhand.Role.COWBOY, START)
 	gun.reloaded.connect(sound.play.bind("reload"))
 	_spawn_group()
@@ -83,6 +89,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _resize() -> void:
+	touch.resize(get_window())
+	if touch.portrait and phase in [Phase.FIGHT, Phase.SWEEP, Phase.BREAK]:
+		_pause(true)
+	queue_redraw()
 
 
 func _notification(what: int) -> void:
@@ -101,40 +114,88 @@ func _notification(what: int) -> void:
 func _pause(value: bool) -> void:
 	paused = value
 	pause_changed.emit(value)
+	touch.reset()
 	fire_buffer = 0
 	roll_queued = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused or at_stop() else Input.MOUSE_MODE_HIDDEN
 
 
+func _input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and not touch.enabled:
+			touch.configure(get_window(), true)
+		if not event.pressed or event.canceled:
+			touch.release(event, get_window())
+	elif event is InputEventScreenDrag:
+		touch.drag(event.index, event.position)
+	elif (
+		touch.enabled
+		and (event is InputEventKey or event is InputEventMouseButton)
+		and event.is_pressed()
+	):
+		touch.configure(get_window(), false)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_audio"):
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	for action in ACTIONS:
+		if event.is_action_pressed(action):
+			press_action(action)
+
+
+func press_action(action: StringName) -> void:
+	if action == &"toggle_audio":
 		sound.toggle_mute()
 	if phase in [Phase.LOST, Phase.WON]:
-		if event.is_action_pressed("restart"):
+		if action == &"restart":
 			get_tree().reload_current_scene()
 		return
-	if event.is_action_pressed("toggle_pause"):
+	if action == &"toggle_pause":
 		_pause(not paused)
 	if paused:
 		return
 	if at_stop():
-		if event.is_action_pressed("ride_on"):
+		if action == &"ride_on":
 			ride_on()
 		return
-	if event.is_action_pressed("roll"):
+	if action == &"roll":
 		roll_queued = true
-	if phase == Phase.FIGHT and event.is_action_pressed("reload"):
+	if phase == Phase.FIGHT and action == &"reload":
 		gun.press_reload()
-	if event.is_action_pressed("fire"):
+	if action == &"fire":
 		fire_buffer = 0.11
 
 
+func nearest_foe() -> Gunhand:
+	var target: Gunhand
+	var closest := INF
+	for foe in foes:
+		var distance := hero.position.distance_squared_to(foe.position)
+		if distance < closest:
+			closest = distance
+			target = foe
+	return target
+
+
 func _physics_process(delta: float) -> void:
-	var movement := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if not Input.is_action_pressed("fire"):
-		wait_for_release = false
-	var shooting := (Input.is_action_pressed("fire") or fire_buffer > 0) and not wait_for_release
-	advance(delta, movement, get_viewport().get_mouse_position(), shooting, roll_queued)
+	if touch.portrait:
+		return
+	if touch.enabled:
+		var target := nearest_foe()
+		var aim := target.position if target else hero.position
+		var firing := target != null and (touch.fire_id != -1 or fire_buffer > 0)
+		advance(delta, touch.movement, aim, firing, roll_queued)
+	else:
+		var movement := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if not Input.is_action_pressed("fire"):
+			wait_for_release = false
+		var shooting := (
+			(Input.is_action_pressed("fire") or fire_buffer > 0) and not wait_for_release
+		)
+		advance(delta, movement, get_viewport().get_mouse_position(), shooting, roll_queued)
 	roll_queued = false
 	fire_buffer = maxf(fire_buffer - delta, 0)
 
@@ -205,6 +266,7 @@ func _clear_room() -> void:
 		_finish(true)
 		return
 	phase = Phase.PICK
+	touch.reset()
 	upgrades.deal()
 	fire_buffer = 0
 	sound.play("clear")
@@ -228,7 +290,7 @@ func select_card(slot: int) -> void:
 func ride_on() -> void:
 	if paused or phase != Phase.SHOP:
 		return
-	wait_for_release = Input.is_action_pressed("fire")
+	wait_for_release = not touch.enabled and Input.is_action_pressed("fire")
 	room += 1
 	wave = 0
 	group = 0
@@ -407,13 +469,22 @@ func _collect(delta: float) -> void:
 
 func _finish(won: bool) -> void:
 	phase = Phase.WON if won else Phase.LOST
+	touch.reset()
 	sound.set_combat(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	sound.play("clear" if won else "lost")
 
 
 func _draw() -> void:
-	draw_texture_rect(BACKDROPS[room], Rect2(-9, -6, 1298, 732), false)
+	var frame := Rect2(-9, -6, 1298, 732)
+	if touch.enabled and not touch.portrait:
+		# Give the thumbs extra room on wide phones without moving the combat bounds.
+		frame = frame.grow_individual(-touch.area.position.x, 0, -touch.area.position.x, 0)
+		if touch.area.position.y < 0:
+			draw_rect(touch.area.grow(10), Color("321b2a"))
+			draw_rect(frame.grow(12), Color("211322"))
+			draw_rect(frame.grow(6), Color("cd7f3d"), false, 3)
+	draw_texture_rect(BACKDROPS[room], frame, false)
 	for point in coins:
 		draw_circle(point + Vector2(0, 5), 11, Color("6422349f"))
 		draw_circle(point, 11, Color("622434"))

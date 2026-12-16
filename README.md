@@ -1,6 +1,6 @@
 # Copper Gulch
 
-[Play in your browser](https://emerconn.com/first-game/) with a keyboard and mouse. Built with Godot 4.7.2.
+[Play in your browser](https://emerconn.com/first-game/) with touch controls or a keyboard and mouse. Built with Godot 4.7.2.
 
 See the [one-page Western roguelite prototype brief](docs/prototype.md) for the gameplay loop and first playable milestone.
 
@@ -8,13 +8,29 @@ See the [one-page Western roguelite prototype brief](docs/prototype.md) for the 
 
 Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
 
-**Copper Gulch** opens a three-room run through Cinder Mine and Sundown Depot. Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still. Dodge red circles and marked shots. Survive two waves per room. Remaining coins fly to the cowboy at every wave clear.
+**Copper Gulch** opens a three-room run through Cinder Mine and Sundown Depot. Dodge red circles and marked shots. Survive two waves per room. Remaining coins fly to the cowboy at every wave clear.
 
-You start with six shots per reload. **Bandolier** increases that to eight for the rest of the run. Reloads start automatically when empty, or press **R** to reload early. Watch the bar at the bottom of the screen and tap **R** when the marker reaches gold to finish instantly. The white center also gives your next shot **+1 damage**. A miss adds a short delay. You can always wait for the ding and keep holding fire.
+### Touch controls
 
-At the first two stops, click one of three free upgrade cards. Your choice equips immediately and opens the general store, which offers two additional perks and a healing tonic. Click a card to buy it. Click **Ride on** or press **Enter** to leave, with or without a purchase. There is no timer. Cash, health, and upgrades carry between rooms and reset on a new run.
+Turn your phone sideways. Tap **Fullscreen** on the opening screen or pause menu if your browser supports it. Turning upright during a fight pauses the game.
+
+Drag the left stick to move. The gold brackets mark the nearest outlaw. Tap **Fire** for one shot or hold it to keep shooting. Tap **Roll** to dodge in the direction you're moving, or toward the target when standing still. Tap **Reload** to reload early or time a quick reload. Tap the pause icon for sound settings.
+
+Phones and tablets start with touch controls. On a touchscreen computer, tap to switch to touch controls. Press a key or click the mouse to return to manual aim.
+
+### Keyboard and mouse
+
+Move with WASD, aim with the mouse, and click or hold the left mouse button to shoot. Press Space to roll in the movement direction, or toward the cursor when standing still.
 
 Press Esc before or during the fight to pause and adjust Main, Music, and Effects volume. Dragging the Effects slider plays a preview on release. Levels are saved across launches. Esc resumes, M toggles mute, and R restarts after victory or defeat.
+
+### Reloads and upgrades
+
+You start with six shots per reload. **Bandolier** increases that to eight for the rest of the run. Reloads start automatically when empty, or press **R** or **Reload** to reload early. Watch the bar at the bottom of the screen and press **R** or **Reload** when the marker reaches gold to finish instantly. The white center also gives your next shot **+1 damage**. A miss adds a short delay. You can always wait for the ding and keep holding fire.
+
+At the first two stops, choose one of three free upgrade cards. Your choice equips immediately and opens the general store, which offers two additional perks and a healing tonic. Tap or click a card to buy it. Select **Ride on** or press **Enter** to leave, with or without a purchase. There is no timer. Cash, health, and upgrades carry between rooms and reset on a new run.
+
+### Credits and platform notes
 
 The bundled [Rye](https://github.com/google/fonts/tree/main/ofl/rye) and [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) fonts include their licenses in `assets/fonts/`.
 
