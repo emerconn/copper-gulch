@@ -33,8 +33,10 @@ web:
 	cp tools/web/loading.css tools/web/star.svg tools/web/apple-touch-icon.png tools/web/game.webmanifest \
 		assets/fonts/Rye-Regular.ttf assets/fonts/rye-OFL.txt builds/web/
 	sed -i -e 's|<title>First Game</title>|<title>Copper Gulch</title>|' \
+		-e "s|loading\.css|loading.css?v=$$(cksum < tools/web/loading.css | cut -d' ' -f1)|" \
 		-e '/<meta name="viewport"/r tools/web/mobile.html' \
 		-e '/<meta name="viewport"/d' builds/web/index.html
 	grep -q 'viewport-fit=cover' builds/web/index.html
+	grep -Eq 'loading\.css\?v=[0-9]+' builds/web/index.html
 	test -s builds/web/index.wasm
 	test -s builds/web/index.pck
