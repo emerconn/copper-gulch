@@ -12,15 +12,15 @@ Open `project.godot` in Godot and press F5, or run `godot --path .` from the rep
 
 ### Touch controls
 
-Turn your phone sideways to bring up the touch controls and cue the opening music. If the browser blocks autoplay, tap the title to enable sound without starting the fight.
+Turn your phone sideways to cue the opening music. If the browser blocks autoplay, tap the title to enable sound without starting the fight.
 
-Tap **Fullscreen** on the opening screen or pause menu. Tap the inward corners at the top right to exit. Turning upright during a fight pauses the game.
+On iPhone, tap **Fullscreen** and swipe up to hide Safari’s toolbar. If the toolbar stays visible, choose **Page Menu → Hide Toolbar** in Safari. The touch controls appear automatically once the toolbar is hidden. If it’s already hidden, you can play right away.
 
-On iPhone, Safari may need a swipe up to hide its toolbar. Swipe up on the prompt, or choose **Page Menu → Hide Toolbar** in Safari and tap **Continue**. If the toolbar stays hidden after you exit, tap the bottom of the screen to bring it back.
+The fight pauses if the toolbar comes back or you turn your phone upright. In other supported browsers, **Fullscreen** is optional on the opening screen.
 
 You can also choose **Share → Add to Home Screen** in Safari. Leave **Open as Web App** on if shown, then tap **Add**. Launch **Copper Gulch** from the new icon to play without Safari’s toolbars.
 
-Drag the left stick to move. The gold brackets mark the nearest outlaw. Tap **Fire** for one shot or hold it to keep shooting. Tap **Roll** to dodge in the direction you're moving, or toward the target when standing still. Tap **Reload** to reload early or time a quick reload. Tap the pause icon for sound settings.
+Drag the left stick to move. The gold brackets mark the nearest outlaw. Tap **Fire** for one shot or hold it to keep shooting. Tap **Roll** to dodge in the direction you're moving, or toward the target when standing still. The blue ring fills as Roll recharges. The button turns gold when ready. Tap **Reload** to reload early or time a quick reload. Tap the pause icon below the score for sound settings.
 
 Phones and tablets start with touch controls. On a touchscreen computer, tap to switch to touch controls. Press a key or click the mouse to return to manual aim.
 

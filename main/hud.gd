@@ -75,8 +75,9 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	if game.paused:
+		var show_sliders := not touch.portrait and not touch.needs_fullscreen()
 		for slider in sliders:
-			slider.visible = not touch.portrait
+			slider.visible = show_sliders
 	queue_redraw()
 
 
@@ -84,16 +85,17 @@ func _text(
 	words: String, x: float, y: float, size: int, color := CREAM, font: Font = PIXEL
 ) -> void:
 	var pos := Vector2(x - font.get_string_size(words, 0, -1, size).x / 2, y).round()
-	draw_string(font, pos + Vector2(1, 2), words, 0, -1, size, Color("1b1020"))
+	if color != INK:
+		draw_string(font, pos + Vector2(1, 2), words, 0, -1, size, Color("1b1020"))
 	draw_string(font, pos, words, 0, -1, size, color)
 
 
-func _plaque(r: Rect2) -> void:
+func _plaque(r: Rect2, face := LEATHER) -> void:
 	# Stepped corners and a double brass inlay.
 	var shade := r
 	shade.position.y += 5
 	draw_rect(shade, Color("30101e8e"))
-	for color in [INK, TRIM, INK, LEATHER]:
+	for color in [INK, TRIM, INK, face]:
 		draw_rect(r.grow_individual(0, -5, 0, -5), color)
 		draw_rect(r.grow_individual(-5, 0, -5, 0), color)
 		r = r.grow(-2)
@@ -242,37 +244,36 @@ func _pause_menu() -> void:
 		_text(ROWS[i], 407, y, 25)
 		_text("%d%%" % sliders[i].value, 886, y, 23, GOLD, ThemeDB.fallback_font)
 	if touch.enabled:
-		_button(touch.mute_box, "Unmute" if GulchSound.muted else "Mute")
-		_button(touch.resume_box, "Resume")
-		if touch.can_fullscreen:
-			var full := touch.is_fullscreen(get_window())
-			_button(TouchControls.FULLSCREEN, "Exit fullscreen" if full else "Fullscreen")
+		_button(TouchControls.MUTE, "Unmute" if GulchSound.muted else "Mute")
+		_button(TouchControls.RESUME, "Resume")
 		return
 	_text("M   Unmute" if GulchSound.muted else "M   Mute", 640, 473, 21, CREAM)
 	_plaque(Rect2(505, 530, 270, 61))
 	_text("ESC   Resume", 640, 569, 26, GOLD)
 
 
+func _fullscreen_button() -> void:
+	var box := touch.fullscreen_box
+	var center := box.get_center()
+	_plaque(box, CREAM if touch.fullscreen_id != -1 else GOLD)
+	draw_rect(box.grow(-13), TRIM, false, 3)
+	var icon := center - Vector2(165, 0)
+	for x in [-1, 1]:
+		for y in [-1, 1]:
+			var corner := icon + Vector2(x, y) * 23
+			draw_line(corner, corner - Vector2(x * 17, 0), INK, 7)
+			draw_line(corner, corner - Vector2(0, y * 17), INK, 7)
+	_text("Fullscreen", center.x + 35, center.y + 18, 52, INK, DISPLAY)
+
+
 func _draw() -> void:
-	_draw_game()
-	if (
-		touch.enabled
-		and not touch.portrait
-		and touch.can_fullscreen
-		and touch.is_fullscreen(get_window())
-	):
-		_plaque(touch.exit_box)
-		var center := touch.exit_box.get_center()
-		for x in [-1, 1]:
-			for y in [-1, 1]:
-				var corner := center + Vector2(x, y) * 8
-				draw_line(corner, corner + Vector2(x * 14, 0), GOLD, 5)
-				draw_line(corner, corner + Vector2(0, y * 14), GOLD, 5)
-
-
-func _draw_game() -> void:
 	if touch.portrait:
 		_rotate_prompt()
+		return
+	if touch.needs_fullscreen():
+		draw_rect(touch.area, Color("170d229e"))
+		_title("COPPER GULCH", 250, 94)
+		_fullscreen_button()
 		return
 	if game.at_stop() and not game.paused:
 		_stop_menu()
@@ -308,8 +309,8 @@ func _draw_game() -> void:
 		_star(Vector2(790, 287), 11)
 		if touch.enabled:
 			_text("Move or fire to start", 640, 295, 24, GOLD)
-			if touch.can_fullscreen and not touch.is_fullscreen(get_window()):
-				_button(TouchControls.FULLSCREEN, "Fullscreen")
+			if touch.offer_fullscreen(get_window()):
+				_fullscreen_button()
 			draw_set_transform(touch.bottom_offset)
 			_plaque(Rect2(286, 625, 596, 65))
 			_text("Drag to move   •   Hold FIRE to shoot", 584, 667, 27)
@@ -386,12 +387,36 @@ func _touch_controls() -> void:
 	_crosshair(touch.fire - Vector2(0, 20))
 	_text("FIRE", touch.fire.x, touch.fire.y + 40, 35, BLUE if held else CREAM)
 
-	var ready := 1.0 - game.hero.recovery / game.hero.roll_cooldown
-	_disc(touch.roll, TouchControls.ROLL_RADIUS, BLUE if ready >= 1 else TRIM)
-	if ready < 1:
-		draw_arc(touch.roll, TouchControls.ROLL_RADIUS, -PI / 2, TAU * ready - PI / 2, 48, BLUE, 5)
-	_text("ROLL", touch.roll.x, touch.roll.y + 10, 29)
-	_button(touch.reload_box, "RELOAD")
+	_roll_button()
+	_reload_button()
+
+
+func _roll_button() -> void:
+	var p := touch.roll
+	var radius := TouchControls.ROLL_RADIUS
+	if game.hero.recovery > 0:
+		var progress := 1.0 - game.hero.recovery / game.hero.roll_cooldown
+		_disc(p, radius, TRIM)
+		draw_arc(p, radius, -PI / 2, TAU * progress - PI / 2, 48, BLUE, 5, true)
+		_text("ROLL", p.x, p.y + 10, 29)
+		return
+
+	_disc(p, radius, GOLD)
+	draw_circle(p, radius - 6, GOLD, true, -1, true)
+	for x in [-14, 6]:
+		var tip := p + Vector2(x + 12, -17)
+		draw_polyline([tip - Vector2(13, 13), tip, tip - Vector2(13, -13)], INK, 7, true)
+	_text("ROLL", p.x, p.y + 27, 29, INK)
+
+
+func _reload_button() -> void:
+	var p := touch.reload
+	_disc(p, TouchControls.RELOAD_RADIUS, GOLD)
+	var center := p - Vector2(0, 18)
+	draw_arc(center, 16, 0, TAU - PI / 4, 32, CREAM, 5, true)
+	var tip := center + Vector2(15, -8)
+	draw_colored_polygon([tip, tip - Vector2(16, 2), tip - Vector2(1, 16)], CREAM)
+	_text("RELOAD", p.x, p.y + 27, 27)
 
 
 func _card_rect(slot: int) -> Rect2:
@@ -419,23 +444,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _touch_pressed(event: InputEventScreenTouch) -> void:
 	var point := event.position
-	var full := touch.is_fullscreen(get_window())
-	var ready := game.phase == Gulch.Phase.READY and not full
-	if touch.can_fullscreen and full and touch.exit_box.has_point(point):
-		touch.fullscreen_id = event.index
-		touch.fullscreen_press = touch.exit_box
-		return
+	var ready := game.phase == Gulch.Phase.READY and not game.paused
+	var required := touch.needs_fullscreen()
 	if (
-		touch.can_fullscreen
-		and (ready or game.paused)
-		and TouchControls.FULLSCREEN.has_point(point)
+		(required or (ready and touch.offer_fullscreen(get_window())))
+		and touch.fullscreen_box.has_point(point)
 	):
 		touch.fullscreen_id = event.index
-		touch.fullscreen_press = TouchControls.FULLSCREEN
+	elif required:
+		return
 	elif game.paused:
-		if touch.resume_box.has_point(point):
+		if TouchControls.RESUME.has_point(point):
 			game.press_action(&"toggle_pause")
-		elif touch.mute_box.has_point(point):
+		elif TouchControls.MUTE.has_point(point):
 			game.press_action(&"toggle_audio")
 	elif game.at_stop():
 		_select_at(point, event.double_tap or Time.get_ticks_msec() - shop_opened_at < 350)

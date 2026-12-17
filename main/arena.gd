@@ -159,6 +159,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func press_action(action: StringName) -> void:
+	if touch.needs_fullscreen():
+		return
 	if action == &"toggle_audio":
 		sound.toggle_mute()
 	if phase in [Phase.LOST, Phase.WON]:
@@ -194,6 +196,11 @@ func nearest_foe() -> Gunhand:
 
 func _physics_process(delta: float) -> void:
 	if touch.portrait:
+		return
+	if touch.needs_fullscreen():
+		# Safari can reveal its toolbar without rotating or taking focus.
+		if not paused and phase in [Phase.FIGHT, Phase.SWEEP, Phase.BREAK]:
+			_pause(true)
 		return
 	if touch.enabled:
 		var target := nearest_foe()

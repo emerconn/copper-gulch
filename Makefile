@@ -35,7 +35,9 @@ web:
 	sed -i -e "s|loading\.css|loading.css?v=$$(cksum < tools/web/loading.css | cut -d' ' -f1)|" \
 		-e '/<meta name="viewport"/r tools/web/mobile.html' \
 		-e '/<meta name="viewport"/d' builds/web/index.html
+	sed -i "s|fullscreen\.js|fullscreen.js?v=$$(cksum < tools/web/fullscreen.js | cut -d' ' -f1)|" builds/web/index.html
 	grep -q 'viewport-fit=cover' builds/web/index.html
 	grep -Eq 'loading\.css\?v=[0-9]+' builds/web/index.html
+	grep -Eq 'fullscreen\.js\?v=[0-9]+' builds/web/index.html
 	test -s builds/web/index.wasm
 	test -s builds/web/index.pck

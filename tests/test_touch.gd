@@ -2,6 +2,15 @@ extends SceneTree
 
 const STEP := 1.0 / 60
 
+
+class SafariFullscreen:
+	var active := false
+	var prompted := false
+
+	func enter() -> void:
+		prompted = true
+
+
 var game: Gulch
 var pad: TouchControls
 var failed := false
@@ -115,16 +124,28 @@ func test_safe_area() -> void:
 	var right := controls.right_status.x + 1260
 	check(left > controls.area.position.x and left < safe.position.x, "Unused left corner")
 	check(right < controls.area.end.x and right > safe.end.x, "Unused right corner")
-	check(controls.exit_box.end.x == right, "Exit should align with the score")
-	check(controls.exit_box.position.y >= 115, "Exit fullscreen overlaps the score")
-	check(controls.pause_box.end.x < right - 377, "Pause overlaps the score")
+	check(controls.pause_box.end.x == right, "Pause should align with the score")
+	check(controls.pause_box.position.y >= 115, "Pause overlaps the score or mute indicator")
 	check(controls.stick.x - TouchControls.STICK_RADIUS < safe.position.x, "Stick too far in")
 	check(controls.fire.x + TouchControls.FIRE_RADIUS > safe.end.x, "Fire too far in")
 	check(safe.has_point(controls.stick) and safe.has_point(controls.fire), "Thumb behind cutout")
 	check(controls.roll.x + 40 <= safe.end.x, "Roll label behind cutout")
 	check(controls.bottom_offset.y + 708 <= safe.end.y, "Reload meter under home indicator")
-	for button in [controls.fire, controls.roll, controls.reload_box.get_center()]:
+	for button in [controls.fire, controls.roll, controls.reload]:
 		check(controls.area.has_point(button), "Button outside the viewport")
+	check(
+		(
+			controls.reload.x + TouchControls.RELOAD_RADIUS + 20
+			< controls.fire.x - TouchControls.FIRE_RADIUS
+		),
+		"Reload and Fire hit areas overlap"
+	)
+	check(
+		controls.reload.y + TouchControls.RELOAD_RADIUS <= safe.end.y,
+		"Reload overlaps the home indicator"
+	)
+	check(controls.press(3, controls.reload) == &"reload", "Reload hit area")
+	check(controls.press(3, controls.reload + Vector2(60, 60)) == &"", "Reload hit area is square")
 	check(controls.press(1, controls.fire) == &"fire", "Fire hit area did not move with the button")
 	check(controls.press(2, controls.pause_box.get_center()) == &"toggle_pause", "Pause hit area")
 	controls._layout(Vector4.ZERO)
@@ -133,20 +154,39 @@ func test_safe_area() -> void:
 
 
 func test_fullscreen_input() -> void:
-	var button := TouchControls.FULLSCREEN.get_center()
+	var button := pad.fullscreen_box.get_center()
 	finger(3, button, true)
 	check(pad.fullscreen_id == -1, "Invisible fullscreen button accepted a touch")
 	finger(3, button, false)
-	pad.can_fullscreen = true
+	var safari := SafariFullscreen.new()
+	pad.safari_fullscreen = safari
+	button = pad.fullscreen_box.get_center()
 	finger(3, button, true)
 	check(pad.fullscreen_id == 3, "Fullscreen did not capture the touch")
 	finger(3, button, false, true)
 	check(pad.fullscreen_id == -1, "Canceled fullscreen touch stayed active")
 	finger(3, button, true)
-	finger(3, pad.exit_box.get_center(), false)
+	finger(3, pad.pause_box.get_center(), false)
 	check(pad.fullscreen_id == -1, "Sliding off fullscreen did not release the touch")
-	check(game.phase == Gulch.Phase.READY, "Fullscreen touch started the run")
-	pad.can_fullscreen = false
+	check(not safari.prompted, "Canceled fullscreen touch opened the prompt")
+	tap(pad.fire)
+	tap(pad.pause_box.get_center())
+	tap(button)
+	check(safari.prompted and pad.needs_fullscreen(), "Prompt alone must not unlock play")
+	finger(1, pad.stick + Vector2.RIGHT * 60, true)
+	finger(2, pad.fire, true)
+	tap(pad.roll)
+	game._physics_process(STEP)
+	check(not game.paused and game.phase == Gulch.Phase.READY, "Played behind the prompt")
+	safari.active = true
+	game._physics_process(STEP)
+	check(game.phase == Gulch.Phase.READY, "Blocked gestures carried into fullscreen")
+	finger(1, pad.stick, false)
+	finger(2, pad.fire, false)
+	finger(3, button, true)
+	check(pad.fullscreen_id == -1, "Fullscreen was offered while Safari was already expanded")
+	finger(3, button, false)
+	pad.safari_fullscreen = null
 
 
 func test_stick_and_fire() -> void:
@@ -171,10 +211,10 @@ func test_stick_and_fire() -> void:
 		pad.movement == Vector2.ZERO and game.gun.rounds == 4, "Cancel must release only one finger"
 	)
 	finger(7, Vector2.ZERO, false)
-	tap(pad.reload_box.get_center())
+	tap(pad.reload)
 	check(game.gun.is_reloading(), "Touch reload did not start")
 	game.gun.tick(SixShooter.DURATION * 0.5)
-	tap(pad.reload_box.get_center())
+	tap(pad.reload)
 	check(game.gun.bonus_ready, "Touch reload missed a perfect tap")
 	finger(1, pad.stick + Vector2.DOWN * 80, true)
 	tap(pad.roll)
@@ -189,11 +229,23 @@ func test_pause() -> void:
 		game.paused and pad.fire_id == -1 and pad.stick_id == -1, "Pause must release both fingers"
 	)
 	drag(1, pad.stick + Vector2.UP * 80)
-	tap(pad.mute_box.get_center())
+	tap(TouchControls.MUTE.get_center())
 	check(not GulchSound.muted, "Touch mute toggle failed")
-	tap(pad.mute_box.get_center())
-	tap(pad.resume_box.get_center())
+	tap(TouchControls.MUTE.get_center())
+	tap(TouchControls.RESUME.get_center())
 	check(not game.paused and pad.movement == Vector2.ZERO, "Resume reused stale input")
+	finger(2, pad.fire, true)
+	pad.safari_fullscreen = SafariFullscreen.new()
+	var elapsed := game.elapsed
+	game._physics_process(STEP)
+	check(game.paused and game.elapsed == elapsed, "Toolbar returning should pause the fight")
+	check(pad.fire_id == -1, "Toolbar returning left Fire held")
+	tap(TouchControls.RESUME.get_center())
+	check(game.paused, "Resume bypassed fullscreen")
+	pad.safari_fullscreen.active = true
+	tap(TouchControls.RESUME.get_center())
+	check(not game.paused, "Could not resume after expanding Safari again")
+	pad.safari_fullscreen = null
 
 
 func test_shop() -> void:
